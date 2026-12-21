@@ -373,7 +373,11 @@ function fromList(pairs){
  r.g=byAmt(4e6,1e12)[0]||'';r.s=byAmt(1.25e6,4e6)[0]||'';r.t=byAmt(5e5,1.25e6)[0]||'';
  byAmt(2e5,5e5).slice(0,2).forEach((n,i)=>r.c[i]=n);byAmt(6e4,2e5).slice(0,8).forEach((n,i)=>r.q[i]=n);
  const mains=new Set([r.g,r.s,r.t,...r.c,...r.q].filter(ok));
- r.p=[...map].filter(([n,a])=>!mains.has(n)&&a-derived(n,r)*10>=1000).map(([n])=>n);
+ // Si la lista trae importes menores de 1.000 € (reintegros), son totales por número: se descuenta todo lo deducible.
+ // Si no, solo trae premios propios (y quizá aproximaciones): se descuentan solo las aproximaciones.
+ const totals=[...map.values()].some(a=>a<1000);
+ const aprox=n=>{let d=0;const adj=x=>[pad((+x+99999)%100000),pad((+x+1)%100000)];[[r.g,P.ag],[r.s,P.as],[r.t,P.at]].forEach(([x,a])=>{if(ok(x)&&adj(x).includes(n))d+=a});return d};
+ r.p=[...map].filter(([n,a])=>!mains.has(n)&&a-(totals?derived(n,r):aprox(n))*10>=1000).map(([n])=>n);
  return r;
 }
 let timer=null,lastOk=0;
