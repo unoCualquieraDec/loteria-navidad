@@ -76,6 +76,9 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 .add .n input{font-family:"Archivo Narrow",sans-serif;font-weight:700;font-size:22px;letter-spacing:.1em}
 .go{background:var(--red);color:#fff}
 #msg{font-size:14px;color:var(--redk);min-height:1.4em;margin-top:6px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--green);color:#fff;border:2px solid var(--gold);border-radius:14px;padding:14px 20px;font-weight:700;font-size:17px;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:calc(100vw - 32px);text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast b{color:var(--gold);font:800 22px "Archivo Narrow",sans-serif;letter-spacing:.08em;margin:0 4px}
 .dupw{background:#fff3c4;color:#5a3a00;border:2px solid var(--gold);border-radius:10px;padding:10px 12px;font-size:15px;font-weight:600}
 .duprow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.duprow button:first-child{background:var(--red);color:#fff}.duprow button:last-child{background:var(--card);color:var(--ink);border:2px solid var(--line)}
 .rep{display:inline-block;background:var(--gold);color:#3a1a00;font-size:12px;font-weight:700;border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:2px}
@@ -313,6 +316,8 @@ function saveT(){LS.set(K+'t',tickets)}
 function syncSh(){const on=$('fSh').checked;$('shBox').classList.toggle('on',on);$('fAmtL').textContent=on?'Precio del décimo (€)':'Cuánto pone (€)';$('fWhoL').textContent=on?'Quiénes (separados por comas)':'Quién lo juega';$('fWho').placeholder=on?'Ana, Luis, Marta':'Nombre';const n=parseInt($('fN').value,10),a=parseFloat($('fAmt').value.replace(',','.'));$('shHint').textContent=on&&n>=2&&a>0?E(a/n)+' cada uno. Si no ponéis todos los nombres, el resto se cuenta como «Otros».':''}
 $('fNum').addEventListener('input',()=>{if($('msg').querySelector('.dupw'))$('msg').innerHTML=''});
 $('fSh').addEventListener('change',syncSh);$('fN').addEventListener('input',syncSh);$('fAmt').addEventListener('input',syncSh);
+let toastT=null;
+function toast(num,extra){const t=$('toast');t.textContent='';t.append('✓ Número');const b=document.createElement('b');b.textContent=num;t.append(b,'añadido'+(extra||''));t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1600)}
 let dupOk=null;
 $('f').addEventListener('submit',e=>{
  e.preventDefault();
@@ -332,7 +337,7 @@ $('f').addEventListener('submit',e=>{
  }
  dupOk=null;
  tickets.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),num,who:$('fWho').value.trim().slice(0,shared?200:40),amt,shared,n:shared?n:1,note:$('fNote').value.trim().slice(0,80),at:Date.now()});
- saveT();render();$('msg').textContent='';$('fNum').value='';$('fNote').value='';$('fSh').checked=false;$('fN').value='2';syncSh();$('fNum').focus();
+ saveT();render();toast(num,shared?' (compartido entre '+n+')':'');$('msg').textContent='';$('fNum').value='';$('fNote').value='';$('fSh').checked=false;$('fN').value='2';syncSh();$('fNum').focus();
 });
 $('tks').addEventListener('click',e=>{
  const b=e.target.closest('.del');if(!b)return;
@@ -673,5 +678,6 @@ if(TEST){$('status').textContent='MODO PRUEBA con el sorteo de '+TEST+'. Vuestra
 refresh();syncSh();checkImport();poll();
 }
 </script>
+<div id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
