@@ -775,14 +775,36 @@ async function scanLoop(){
   }catch{await new Promise(r=>setTimeout(r,300))}
  }
 }
+const isChromeIOS=/CriOS/.test(navigator.userAgent),isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+function camHelp(err){ // explica por qué no hay cámara en directo y deja la foto normal a mano
+ const name=err&&err.name||'';
+ let t='No se ha podido abrir la cámara en directo.';
+ if(name==='NotAllowedError'||name==='SecurityError'){
+  t=isChromeIOS?'Chrome no tiene permiso para usar la cámara. Abre Ajustes del iPhone → Chrome → activa «Cámara». Si ya está activada, toca el icono a la izquierda de la dirección de la web, busca «Cámara» y permítela. Luego vuelve a pulsar «Escanear décimo».'
+   :isIOS?'El navegador no tiene permiso para usar la cámara. Revisa Ajustes del iPhone → tu navegador → «Cámara», y vuelve a pulsar «Escanear décimo».'
+   :'El navegador ha bloqueado la cámara. Permítela desde el icono a la izquierda de la dirección de la web y vuelve a pulsar «Escanear décimo».';
+ }else if(name==='NotReadableError')t='La cámara la está usando otra app. Ciérrala y vuelve a intentarlo.';
+ else if(name==='NotFoundError')t='No se ha encontrado ninguna cámara en este dispositivo.';
+ $('scGuide').classList.remove('hit');
+ $('scMsg').textContent=t+' Mientras, puedes usar «Hacer foto con la cámara del móvil».';
+}
 async function openScanner(){
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('camIn').click();return}
  $('scan').classList.add('on');setMode(scanMode);$('scMsg').textContent='Abriendo la cámara…';
- try{
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}},audio:false});
-  const v=$('scVid');v.srcObject=stream;await v.play().catch(()=>{});
-  scanning=true;scanLoop();
- }catch(e){closeScanner();$('camIn').click()}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camHelp({name:'NoMedia'});return}
+ // de más exigente a más sencillo: algunos navegadores (Chrome en iPhone) rechazan resoluciones altas
+ const tries=[{video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}},audio:false},
+  {video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false},
+  {video:{facingMode:'environment'},audio:false},{video:true,audio:false}];
+ let lastErr=null;
+ for(const c of tries){
+  try{stream=await navigator.mediaDevices.getUserMedia(c);break}
+  catch(e){lastErr=e;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))break}
+ }
+ if(!stream){camHelp(lastErr);return}
+ if(!$('scan').classList.contains('on')){stream.getTracks().forEach(t=>t.stop());stream=null;return} // se cerró mientras tanto
+ const v=$('scVid');v.setAttribute('playsinline','');v.muted=true;v.srcObject=stream;
+ try{await v.play()}catch{}
+ scanning=true;scanLoop();
 }
 $('scShot').addEventListener('click',()=>{closeScanner();$('camIn').click()}); // cámara del móvil a resolución completa
 $('scGal').addEventListener('click',()=>{closeScanner();$('camGal').click()});
