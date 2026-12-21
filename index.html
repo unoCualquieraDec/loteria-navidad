@@ -76,8 +76,13 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 .add .n input{font-family:"Archivo Narrow",sans-serif;font-weight:700;font-size:22px;letter-spacing:.1em}
 .go{background:var(--red);color:#fff}
 #msg{font-size:14px;color:var(--redk);min-height:1.4em;margin-top:6px}
-#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-20px);background:var(--green);color:#fff;border:2px solid var(--gold);border-radius:14px;padding:14px 20px;font-weight:700;font-size:17px;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:calc(100vw - 32px);text-align:center}
-#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.85);background:var(--green);color:#fff;border:3px solid var(--gold);border-radius:22px;padding:22px 34px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .35s ease,transform .35s ease;z-index:60;width:max-content;max-width:calc(100vw - 40px)}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#toast.out{opacity:0;transform:translate(-50%,-50%) scale(1.06);transition:opacity .7s ease,transform .7s ease}
+#toast .tk1{width:54px;height:54px;border-radius:50%;background:var(--gold);color:var(--green);display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font:800 32px/1 Archivo,sans-serif}
+#toast .tk2{font-weight:600;font-size:16px;color:#cfe8d8}
+#toast .tk3{font:800 clamp(40px,12vw,56px)/1.05 "Archivo Narrow",sans-serif;letter-spacing:.08em;color:var(--gold);margin:4px 0}
+#toast .tk4{font-weight:700;font-size:18px}
 #party{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(13,74,48,.97),rgba(4,20,13,.99));padding:20px}
 #party.on{display:flex}
 #pCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -90,8 +95,6 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 .pItem .pp{font-weight:700;font-size:18px;margin-top:6px}
 .pItem .pm{font-size:15px;color:#cfe8d8;margin-top:4px}
 #pOk{background:var(--gold);color:#3a1a00;font-size:18px;padding:0 28px;min-height:52px}
-#toast{white-space:nowrap;width:max-content}
-#toast b{color:var(--gold);font:800 22px "Archivo Narrow",sans-serif;letter-spacing:.08em;margin:0 4px}
 .scanok{background:#e3f6ea;color:#0b4a28;border:2px solid #4fd38a;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:600}
 #fNum.flash{outline:4px solid #4fd38a;outline-offset:2px;background:#e3f6ea;color:#0b4a28}
 .dupw{background:#fff3c4;color:#5a3a00;border:2px solid var(--gold);border-radius:10px;padding:10px 12px;font-size:15px;font-weight:600}
@@ -400,9 +403,16 @@ function scanFilled(n){
  setTimeout(()=>$('f').scrollIntoView({block:'start',behavior:'smooth'}),50);
 }
 let toastT=null;
-function resetForm(){$('msg').textContent='';$('fNum').value='';$('fNote').value='';$('fQty').value='1';$('fSh').checked=false;$('fN').value='2';syncSh();$('fNum').focus()}
-function toastMsg(a,b){const t=$('toast');t.textContent='✓ '+a+b;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1800)}
-function toast(num,extra){const t=$('toast');t.textContent='';t.append('✓ Número');const b=document.createElement('b');b.textContent=num;t.append(b,'añadido'+(extra||''));t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1600)}
+function resetForm(){$('msg').textContent='';$('fNum').value='';$('fNote').value='';$('fQty').value='1';$('fSh').checked=false;$('fN').value='2';syncSh();if(!matchMedia('(pointer:coarse)').matches)$('fNum').focus()}
+function showToast(top,big,bottom){ // aviso grande en el centro que se desvanece solo
+ const t=$('toast');t.textContent='';
+ const mk=(c,txt)=>{const d=document.createElement('div');d.className=c;d.textContent=txt;t.append(d)};
+ mk('tk1','✓');mk('tk2',top);mk('tk3',big);mk('tk4',bottom);
+ t.classList.remove('out');t.classList.add('on');clearTimeout(toastT);
+ toastT=setTimeout(()=>{t.classList.add('out');toastT=setTimeout(()=>t.classList.remove('on','out'),700)},1600);
+}
+function toastMsg(a,b){showToast('Actualizado',a.replace(/^Número /,''),b.trim())}
+function toast(num,extra){showToast('Número',num,'añadido'+(extra||''))}
 let dupOk=null;
 $('f').addEventListener('submit',e=>{
  e.preventDefault();
