@@ -378,6 +378,12 @@ function fromList(pairs){
  const totals=[...map.values()].some(a=>a<1000);
  const aprox=n=>{let d=0;const adj=x=>[pad((+x+99999)%100000),pad((+x+1)%100000)];[[r.g,P.ag],[r.s,P.as],[r.t,P.at]].forEach(([x,a])=>{if(ok(x)&&adj(x).includes(n))d+=a});return d};
  r.p=[...map].filter(([n,a])=>!mains.has(n)&&a-(totals?derived(n,r):aprox(n))*10>=1000).map(([n])=>n);
+ if(TEST){ // informe de diagnóstico solo en modo prueba
+  const odd=[...map].filter(([n,a])=>!mains.has(n)&&![0,1000].includes(a-(totals?derived(n,r):aprox(n))*10)).slice(0,40).map(([n,a])=>n+':'+a+'(deduc '+(totals?derived(n,r):aprox(n))*10+')');
+  const mainsInfo=[...mains].map(n=>n+':'+map.get(n));
+  let el=document.getElementById('dbg');if(!el){el=document.createElement('pre');el.id='dbg';el.style.cssText='white-space:pre-wrap;font-size:12px;background:#000;color:#0f0;padding:10px';document.querySelector('.res .w').append(el)}
+  el.textContent='DIAG entradas='+map.size+' totales='+totals+' pedrea='+r.p.length+'\nprincipales '+mainsInfo.join(' ')+'\nNO CUADRAN ('+odd.length+'): '+odd.join(' ');
+ }
  return r;
 }
 let timer=null,lastOk=0;
