@@ -83,6 +83,17 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 #camWrap{position:relative;max-width:520px;touch-action:none;user-select:none;-webkit-user-select:none;margin-bottom:10px}
 #camCv{display:block;width:100%;height:auto;border-radius:8px;cursor:crosshair}
 #camSel{position:absolute;border:3px solid var(--gold);box-shadow:0 0 0 9999px rgba(0,0,0,.45);border-radius:4px;display:none;pointer-events:none}
+#scan{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column}
+#scan.on{display:flex}
+#scView{position:relative;flex:1;overflow:hidden}
+#scVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#scGuide{position:absolute;left:8%;width:84%;top:50%;transform:translateY(-50%);aspect-ratio:3/1;border:4px solid var(--gold);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.5)}
+#scGuide.hit{border-color:#4fd38a}
+#scTip{position:absolute;left:0;right:0;top:12px;text-align:center;color:#fff;font-weight:600;padding:0 16px;text-shadow:0 1px 3px #000}
+#scBar{background:#08170f;color:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
+#scMsg{font-size:15px;min-height:1.5em;text-align:center}
+#scBar .r{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#scShot{background:var(--gold);color:#3a1a00}#scGal,#scCancel{background:#173d2a;color:#fff}
 .camBtns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 #camRead{background:var(--red);color:#fff}#camAgain,#camClose{background:var(--card);color:var(--ink);border:2px solid var(--line)}
 #camMsg{font-size:15px;margin-bottom:8px}
@@ -114,6 +125,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
    <button class="go" type="submit">Añadir</button>
   </form>
   <div id="msg"></div>
+  <div id="scan" role="dialog" aria-label="Escanear décimo"><div id="scView"><video id="scVid" playsinline muted autoplay></video><div id="scGuide"></div><div id="scTip">Encaja dentro del recuadro solo las 5 cifras grandes del décimo</div></div><div id="scBar"><div id="scMsg">Abriendo la cámara…</div><div class="r"><button type="button" id="scShot">Hacer foto</button><button type="button" id="scGal">Usar una foto de la galería</button><button type="button" id="scCancel">Cancelar</button></div></div></div>
  </div>
 </section>
 
@@ -425,65 +437,75 @@ function tick(){
 }
 tick();
 // ---------- escanear décimo con la cámara ----------
-let ocrLib=null,worker=null,photo=null,sel=null;
+let ocrLib=null,worker=null,photo=null,sel=null,progress=()=>{};
 function loadOCR(){
  if(ocrLib)return ocrLib;
  ocrLib=new Promise((ok_,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>ok_(window.Tesseract);sc.onerror=()=>{ocrLib=null;ko(new Error('load'))};document.head.append(sc)});
  return ocrLib;
 }
-async function getWorker(msg){
+async function getWorker(){
  if(worker)return worker;
  const T=await loadOCR();
- worker=await T.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')msg(Math.round(m.progress*100))}});
+ worker=await T.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')progress(Math.round(m.progress*100))}});
  return worker;
 }
-let progress=()=>{};
-function loadImg(file){return new Promise((ok_,ko)=>{const img=new Image();img.onload=()=>ok_(img);img.onerror=ko;img.src=URL.createObjectURL(file)})}
-// recorta (sx,sy,sw,sh en píxeles de la foto) y escala para que el alto quede en targetH; mode: 'gray' | 'bin' | 'inv'
-function variant(img,r,scale,mode){
- const w=Math.max(1,Math.round(r.w*scale)),h=Math.max(1,Math.round(r.h*scale)),c=document.createElement('canvas');c.width=w+40;c.height=h+40;
- const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,r.x,r.y,r.w,r.h,20,20,w,h);
- const d=x.getImageData(0,0,c.width,c.height),p=d.data,hist=new Array(256).fill(0);
- for(let i=0;i<p.length;i+=4){const g=Math.round(.3*p[i]+.59*p[i+1]+.11*p[i+2]);p[i]=p[i+1]=p[i+2]=g;hist[g]++}
- if(mode!=='gray'){ // umbral de Otsu
-  const tot=p.length/4;let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=0,th=128;
-  for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;th=i}}
-  for(let i=0;i<p.length;i+=4){let v=p[i]>th?255:0;if(mode==='inv')v=255-v;p[i]=p[i+1]=p[i+2]=v}
+// --- limpieza de imagen (sin dependencias, sobre píxeles RGBA) ---
+function cleanPixels(p,w,h,ch,op){
+ const n=w*h,g=new Uint8Array(n);
+ for(let i=0,j=0;j<n;i+=4,j++)g[j]=ch==='min'?Math.min(p[i],p[i+1],p[i+2]):(.3*p[i]+.59*p[i+1]+.11*p[i+2])|0;
+ const hist=new Uint32Array(256);for(let j=0;j<n;j++)hist[g[j]]++;
+ if(op==='raw'){ // estirar contraste (percentiles 2 y 98)
+  let lo=0,hi=255,acc=0;for(let i=0;i<256;i++){acc+=hist[i];if(acc>n*.02){lo=i;break}}acc=0;for(let i=255;i>=0;i--){acc+=hist[i];if(acc>n*.02){hi=i;break}}
+  const k=255/Math.max(1,hi-lo);for(let j=0;j<n;j++){const v=Math.max(0,Math.min(255,(g[j]-lo)*k))|0;p[j*4]=p[j*4+1]=p[j*4+2]=v}return;
  }
- x.putImageData(d,0,0);return c;
+ let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=-1,th=128;
+ for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;th=i}}
+ let b=new Uint8Array(n);for(let j=0;j<n;j++)b[j]=g[j]<=th?1:0; // 1 = tinta
+ if(op==='open'){ // quita rayitas finas del fondo: erosión y luego dilatación de la tinta (3x3)
+  const m=(src,all)=>{const o=new Uint8Array(n);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let c=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)c+=src[(y+dy)*w+x+dx];o[y*w+x]=all?(c===9?1:0):(c>0?1:0)}return o};
+  b=m(m(b,true),false);
+ }
+ for(let j=0;j<n;j++){const v=b[j]?0:255;p[j*4]=p[j*4+1]=p[j*4+2]=v}
+}
+function variant(src,r,scale,ch,op){
+ const w=Math.max(1,Math.round(r.w*scale)),h=Math.max(1,Math.round(r.h*scale)),c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,r.x,r.y,r.w,r.h,0,0,w,h);
+ const d=x.getImageData(0,0,w,h);cleanPixels(d.data,w,h,ch,op);
+ const o=document.createElement('canvas');o.width=w+40;o.height=h+40;const ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,o.width,o.height);
+ x.putImageData(d,0,0);ox.drawImage(c,20,20);return o;
 }
 function score(data,H,add,crop){
  (data.words||[]).forEach(w=>{const t=(w.text||'').replace(/\D/g,'');if(t.length===5&&w.bbox){const c=w.confidence||0;if(c>=30)add(t,(w.bbox.y1-w.bbox.y0)/H*(c/100+.3))}});
  if(crop){const all=(data.text||'').replace(/\D/g,'');if(all.length===5)add(all,.5*((data.confidence||50)/100+.3))}
 }
+const CROP_PLAN=[[80,'min','open','7'],[80,'gray','bin','7'],[55,'min','open','7'],[80,'min','raw','7'],[110,'min','open','8']];
 async function readNumber(){
  const msg=$('camMsg'),opts=$('camOpts');opts.innerHTML='';$('camRead').disabled=true;
  const found=new Map(),add=(n,sc)=>found.set(n,(found.get(n)||0)+sc);
  try{
   msg.textContent='Preparando el lector (la primera vez tarda unos segundos)…';
-  const wk=await getWorker(pc=>progress(pc));
+  const wk=await getWorker();
   const crop=sel&&sel.w>20&&sel.h>10,r=crop?sel:{x:0,y:0,w:photo.width,h:photo.height};
-  // pasadas: con recorte, el número queda a ~70 px de alto; sin recorte, la foto a varios tamaños
-  const plan=crop?[[70/r.h,'gray','7'],[70/r.h,'bin','7'],[45/r.h,'bin','7'],[70/r.h,'inv','7']]
-                 :[[500,'gray','11'],[500,'bin','11'],[900,'bin','11'],[1400,'gray','11']].map(([m,mo,ps])=>[Math.min(1,m/Math.max(r.w,r.h)),mo,ps]);
+  const plan=crop?CROP_PLAN.map(([t,c,o,ps])=>[t/r.h,c,o,ps])
+                 :[[500,'min','raw','11'],[500,'min','open','11'],[900,'gray','bin','11'],[1400,'min','raw','11']].map(([m,c,o,ps])=>[Math.min(1,m/Math.max(r.w,r.h)),c,o,ps]);
   for(let i=0;i<plan.length;i++){
-   const[sc,mode,psm]=plan[i];
+   const[sc,ch,op,psm]=plan[i];
    progress=pc=>{msg.textContent='Leyendo el número… '+Math.min(99,Math.round((i+pc/100)/plan.length*100))+' %'};
    await wk.setParameters({tessedit_char_whitelist:'0123456789 ',tessedit_pageseg_mode:psm});
-   const cv=variant(photo,r,sc,mode);const{data}=await wk.recognize(cv);score(data,cv.height,add,crop);
+   const cv=variant(photo,r,sc,ch,op);const{data}=await wk.recognize(cv);score(data,cv.height,add,crop);
    const top=[...found].sort((a,b)=>b[1]-a[1]);if(top.length&&top[0][1]>(crop?1.6:.35)&&i>=1)break;
   }
   const c=[...found].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n])=>n);
-  if(!c.length){msg.textContent=crop?'No he podido leer ese recuadro. Prueba a encuadrar solo el número, un poco más ajustado, o escríbelo a mano.':'No he encontrado el número. Arrastra el dedo sobre la foto para encuadrar solo el número grande y pulsa «Leer número».';return}
+  if(!c.length){msg.textContent=crop?'No he podido leer ese recuadro. Encuadra solo las 5 cifras grandes, un poco más ajustado, o escribe el número a mano.':'No he encontrado el número. Arrastra el dedo sobre la foto para encuadrar solo las 5 cifras grandes y pulsa «Leer número».';return}
   $('fNum').value=c[0];
   msg.textContent=(c.length>1?'He puesto el '+c[0]+'. Si no es ese, toca el correcto. ':'He leído el '+c[0]+'. ')+'Compruébalo antes de añadirlo'+(crop?'.':'; si no es correcto, encuadra el número con el dedo y vuelve a leer.');
   opts.innerHTML=c.map((n,i)=>`<button type="button" data-n="${n}" class="${i?'':'best'}">${n}</button>`).join('');
  }catch(err){msg.textContent='No se pudo leer la foto. Revisa la conexión o escribe el número a mano.'}
- finally{$('camRead').disabled=false}
+ finally{$('camRead').disabled=false;progress=()=>{}}
 }
-// dibujar la foto y el recuadro
+// --- foto en grande con recuadro a mano ---
 function drawPhoto(){const cv=$('camCv'),k=Math.min(1,1000/Math.max(photo.width,photo.height));cv.width=Math.round(photo.width*k);cv.height=Math.round(photo.height*k);cv.getContext('2d').drawImage(photo,0,0,cv.width,cv.height)}
-function showSel(){const s=$('camSel');if(!sel){s.style.display='none';return}const cv=$('camCv'),k=cv.clientWidth/photo.width;Object.assign(s.style,{display:'block',left:sel.x*k+'px',top:sel.y*k+'px',width:sel.w*k+'px',height:sel.h*k+'px'})}
+function showSel(){const s=$('camSel');if(!sel||!photo){s.style.display='none';return}const cv=$('camCv'),k=cv.clientWidth/photo.width;Object.assign(s.style,{display:'block',left:sel.x*k+'px',top:sel.y*k+'px',width:sel.w*k+'px',height:sel.h*k+'px'})}
 {
  const cv=$('camCv');let start=null;
  const pt=e=>{const b=cv.getBoundingClientRect(),k=photo.width/b.width;return{x:Math.max(0,Math.min(photo.width,(e.clientX-b.left)*k)),y:Math.max(0,Math.min(photo.height,(e.clientY-b.top)*k))}};
@@ -492,19 +514,67 @@ function showSel(){const s=$('camSel');if(!sel){s.style.display='none';return}co
  cv.addEventListener('pointerup',()=>{if(!start)return;start=null;if(sel&&(sel.w<15||sel.h<8)){sel=null;showSel();return}$('camMsg').textContent='Número encuadrado. Pulsa «Leer número».'});
  addEventListener('resize',showSel);
 }
-$('camBtn').addEventListener('click',()=>$('camIn').click());
-$('camAgain').addEventListener('click',()=>$('camIn').click());
+function openPhoto(src,preSel){
+ photo=src;sel=preSel||null;$('camBox').classList.add('on');$('camOpts').innerHTML='';
+ drawPhoto();showSel();$('camBox').scrollIntoView({block:'nearest',behavior:'smooth'});readNumber();
+}
+// --- visor de cámara en directo ---
+let stream=null,scanning=false;
+function guideRect(){ // recuadro guía en píxeles del vídeo (object-fit: cover)
+ const v=$('scVid'),g=$('scGuide').getBoundingClientRect(),b=v.getBoundingClientRect(),vw=v.videoWidth,vh=v.videoHeight;
+ const k=Math.max(b.width/vw,b.height/vh),ox=(b.width-vw*k)/2,oy=(b.height-vh*k)/2;
+ const x=Math.max(0,(g.left-b.left-ox)/k),y=Math.max(0,(g.top-b.top-oy)/k);
+ return{x,y,w:Math.min(vw-x,g.width/k),h:Math.min(vh-y,g.height/k)};
+}
+function closeScanner(){scanning=false;$('scan').classList.remove('on');$('scGuide').classList.remove('hit');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('scVid').srcObject=null}
+async function scanLoop(){
+ const v=$('scVid'),hist=[];let i=0;
+ const plan=[['min','open','7'],['gray','bin','7'],['min','raw','7'],['min','open','8']];
+ try{$('scMsg').textContent='Preparando el lector…';var wk=await getWorker()}catch{$('scMsg').textContent='No se pudo cargar el lector. Revisa la conexión.';return}
+ $('scMsg').textContent='Buscando el número…';
+ while(scanning){
+  if(!v.videoWidth){await new Promise(r=>setTimeout(r,200));continue}
+  const r=guideRect(),[ch,op,psm]=plan[i++%plan.length];
+  try{
+   await wk.setParameters({tessedit_char_whitelist:'0123456789 ',tessedit_pageseg_mode:psm});
+   const cv=variant(v,r,80/r.h*1.6,ch,op);const{data}=await wk.recognize(cv);if(!scanning)break;
+   let best=null;(data.words||[]).forEach(w=>{const t=(w.text||'').replace(/\D/g,'');if(t.length===5&&(w.confidence||0)>=55&&(!best||w.confidence>best[1]))best=[t,w.confidence]});
+   const all=(data.text||'').replace(/\D/g,'');if(!best&&all.length===5&&(data.confidence||0)>=55)best=[all,data.confidence];
+   hist.push(best?best[0]:null);if(hist.length>4)hist.shift();
+   if(best){$('scGuide').classList.add('hit');$('scMsg').textContent='Leyendo… '+best[0]}else{$('scGuide').classList.remove('hit');$('scMsg').textContent='Buscando el número… acerca o aleja el décimo para que las cifras llenen el recuadro.'}
+   const cnt={};hist.forEach(n=>{if(n)cnt[n]=(cnt[n]||0)+1});const ok2=Object.entries(cnt).find(([,c])=>c>=2);
+   if(ok2){closeScanner();$('fNum').value=ok2[0];$('camBox').classList.remove('on');$('msg').textContent='';$('fNum').focus();$('fNum').select?.();
+    $('camBox').classList.add('on');$('camOpts').innerHTML='';$('camMsg').textContent='Leído con la cámara: '+ok2[0]+'. Compruébalo con el décimo; si no es correcto, corrígelo o pulsa «Otra foto».';
+    $('camWrap').style.display='none';return}
+  }catch{await new Promise(r=>setTimeout(r,300))}
+ }
+}
+async function openScanner(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('camIn').click();return}
+ $('scan').classList.add('on');$('scMsg').textContent='Abriendo la cámara…';
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  const v=$('scVid');v.srcObject=stream;await v.play().catch(()=>{});
+  scanning=true;scanLoop();
+ }catch(e){closeScanner();$('camIn').click()}
+}
+$('scShot').addEventListener('click',()=>{
+ const v=$('scVid');if(!v.videoWidth)return;const r=guideRect(),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+ closeScanner();$('camWrap').style.display='';openPhoto(c,r);
+});
+$('scGal').addEventListener('click',()=>{closeScanner();$('camIn').click()});
+$('scCancel').addEventListener('click',closeScanner);
+$('camBtn').addEventListener('click',openScanner);
+$('camAgain').addEventListener('click',openScanner);
 $('camClose').addEventListener('click',()=>{$('camBox').classList.remove('on');photo=null;sel=null});
 $('camRead').addEventListener('click',()=>{if(photo)readNumber()});
-$('camIn').addEventListener('change',async e=>{
+$('camIn').addEventListener('change',e=>{
  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
- $('camBox').classList.add('on');$('camOpts').innerHTML='';sel=null;showSel();
- try{photo=await loadImg(file)}catch{$('camMsg').textContent='No se pudo abrir la foto.';return}
- drawPhoto();$('camBox').scrollIntoView({block:'nearest',behavior:'smooth'});
- readNumber();
+ const img=new Image();img.onload=()=>{$('camWrap').style.display='';openPhoto(img,null)};img.onerror=()=>{$('camBox').classList.add('on');$('camMsg').textContent='No se pudo abrir la foto.'};img.src=URL.createObjectURL(file);
 });
 $('camOpts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('fNum').value=b.dataset.n;[...$('camOpts').children].forEach(x=>x.classList.toggle('best',x===b));$('camMsg').textContent='Número '+b.dataset.n+' puesto. Completa el resto y pulsa «Añadir».'});
 $('f').addEventListener('submit',()=>setTimeout(()=>{if(!$('fNum').value){$('camBox').classList.remove('on');photo=null;sel=null}},0));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&scanning)closeScanner()});
 refresh();syncSh();checkImport();poll();
 }
 </script>
