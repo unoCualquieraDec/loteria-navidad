@@ -266,7 +266,9 @@ const ok=n=>/^\d{5}$/.test(n||'');
 const emptyRes=()=>({g:'',s:'',t:'',c:['',''],q:Array(8).fill(''),p:[]});
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
-let tickets=LS.get(K+'t',[]),manual=normRes(LS.get(K+'m',null));manual.p=[];let auto=emptyRes(),res=emptyRes();
+let tickets=LS.get(K+'t',[]),manual=normRes(LS.get(K+'m',null));manual.p=[];
+if(!TEST&&Date.now()<Date.UTC(2026,11,22,8,0,0)){manual=emptyRes();LS.set(K+'m',manual)} // antes del sorteo no puede haber premios reales escritos a mano
+let auto=emptyRes(),res=emptyRes();
 
 const slots=[['g','El Gordo',1],['s','2º premio',1],['t','3º premio',1],['c0','4º premio (1)'],['c1','4º premio (2)'],...[0,1,2,3,4,5,6,7].map(i=>['q'+i,'5º premio ('+(i+1)+')'])];
 const getX=(o,k)=>k.length===1?o[k]:o[k[0]][+k[1]];
@@ -473,7 +475,7 @@ function fromList(pairs){
  const mains=new Set([r.g,r.s,r.t,...r.c,...r.q].filter(ok));
  // Si la lista trae importes menores de 1.000 € (reintegros), son totales por número: se descuenta todo lo deducible.
  // Si no, solo trae premios propios (y quizá aproximaciones): se descuentan solo las aproximaciones.
- const totals=[...map.values()].some(a=>a<1000);
+ const totals=true; // la fuente da el total por número (incluye reintegros, centenas y terminaciones), comprobado con 2025
  const aprox=n=>{let d=0;const adj=x=>[pad((+x+99999)%100000),pad((+x+1)%100000)];[[r.g,P.ag],[r.s,P.as],[r.t,P.at]].forEach(([x,a])=>{if(ok(x)&&adj(x).includes(n))d+=a});return d};
  r.p=[...map].filter(([n,a])=>!mains.has(n)&&a-(totals?derived(n,r):aprox(n))*10>=1000).map(([n])=>n);
  if(TEST){ // informe de diagnóstico solo en modo prueba
@@ -496,8 +498,12 @@ async function poll(){
   else if(s===0){msg='El sorteo aún no ha empezado. Los premios aparecerán aquí solos en cuanto salgan.'}
   else{
    const list=await getJSON('LoteriaNavidad.json');
-   const y=+(list&&list.year);
+   const y=+(list&&list.year),ls=+(list&&list.status);
+   // La fuente conserva los resultados del año pasado hasta publicar los nuevos (sin indicar el año):
+   // si la lista dice «terminado» (4) mientras el sorteo de hoy está en curso, o trae el Gordo de 2025, es la lista vieja.
+   const stale=!TEST&&((ls===4&&s<4)||(list&&list['79432']==='4000000'&&YEAR!==2025));
    if(y&&y!==YEAR){msg='La fuente todavía muestra datos de '+y+'. Esperando los de '+YEAR+'…'}
+   else if(stale){msg=(s>=2?'Sorteo terminado, pero la fuente aún no ha publicado los premios de '+YEAR+' (sigue mostrando los del año pasado). Se reintentará sola; mientras, podéis escribirlos a mano.':'Sorteo en curso. Esperando los primeros premios de '+YEAR+' (la fuente aún muestra los del año pasado).')}
    else{
     const pairs=collectPairs(list);
     if(!pairs.length){msg='La fuente responde pero todavía no trae números.'}
