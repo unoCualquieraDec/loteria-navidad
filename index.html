@@ -76,6 +76,9 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 .add .n input{font-family:"Archivo Narrow",sans-serif;font-weight:700;font-size:22px;letter-spacing:.1em}
 .go{background:var(--red);color:#fff}
 #msg{font-size:14px;color:var(--redk);min-height:1.4em;margin-top:6px}
+.dupw{background:#fff3c4;color:#5a3a00;border:2px solid var(--gold);border-radius:10px;padding:10px 12px;font-size:15px;font-weight:600}
+.duprow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.duprow button:first-child{background:var(--red);color:#fff}.duprow button:last-child{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.rep{display:inline-block;background:var(--gold);color:#3a1a00;font-size:12px;font-weight:700;border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:2px}
 .cam{align-self:end}
 #camBtn{background:var(--gold);color:#3a1a00;display:inline-flex;align-items:center;gap:8px;width:100%;justify-content:center}
 #camBox{grid-column:1/-1;display:none;background:var(--bg);border:2px dashed var(--gold);border-radius:12px;padding:12px}
@@ -283,9 +286,10 @@ function anyRes(){return slots.some(([k])=>ok(getR(k)))||res.p.length>0}
 function render(){
  const rows=tickets.map(t=>({t,c:calc(t)})),has=anyRes();
  rows.sort((a,b)=>has&&b.c.net!==a.c.net?b.c.net-a.c.net:(a.t.at||0)-(b.t.at||0));
+ const cnt={};tickets.forEach(t=>cnt[t.num]=(cnt[t.num]||0)+1);
  $('tks').innerHTML=rows.map(({t,c})=>{
   const won=c.dec>0,why=won?c.it.map(([l,a])=>esc(l)+' ('+E(a)+'/décimo)').join(' · '):(has?'Sin premio de momento':'');
-  return`<div class="tk${won?' won':''}"><div class="num">${esc(t.num)}</div><div><div class="who">${esc(t.who||'Sin nombre')}${t.shared?`<span class="tag">Compartido · ${esc(t.n)}</span>`:''}</div><div class="meta">${t.shared?`Décimo de ${E(+t.amt||0)} entre ${esc(t.n)} · ${E((+t.amt||0)/t.n)} cada uno`:'Juega '+E(+t.amt||0)}${t.note?' · '+esc(t.note):''}</div></div><div class="amt">${has?E(c.net):'—'}${has&&c.bru!==c.net?`<small>${E(c.bru)} bruto</small>`:''}${has&&won&&t.shared?`<small>${E(c.net/t.n)} cada uno</small>`:''}<button class="del" data-id="${esc(t.id)}" type="button">Quitar</button></div>${why?`<div class="why">${why}</div>`:''}</div>`}).join('');
+  return`<div class="tk${won?' won':''}"><div class="num">${esc(t.num)}</div><div><div class="who">${esc(t.who||'Sin nombre')}${cnt[t.num]>1?`<span class="rep">Repetido ×${cnt[t.num]}</span>`:''}${t.shared?`<span class="tag">Compartido · ${esc(t.n)}</span>`:''}</div><div class="meta">${t.shared?`Décimo de ${E(+t.amt||0)} entre ${esc(t.n)} · ${E((+t.amt||0)/t.n)} cada uno`:'Juega '+E(+t.amt||0)}${t.note?' · '+esc(t.note):''}</div></div><div class="amt">${has?E(c.net):'—'}${has&&c.bru!==c.net?`<small>${E(c.bru)} bruto</small>`:''}${has&&won&&t.shared?`<small>${E(c.net/t.n)} cada uno</small>`:''}<button class="del" data-id="${esc(t.id)}" type="button">Quitar</button></div>${why?`<div class="why">${why}</div>`:''}</div>`}).join('');
  $('empty').style.display=tickets.length?'none':'';
  const jug=rows.reduce((s,r)=>s+(+r.t.amt||0),0),bru=rows.reduce((s,r)=>s+r.c.bru,0),net=rows.reduce((s,r)=>s+r.c.net,0);
  const nums=new Set(rows.map(r=>r.t.num)),wonN=new Set(rows.filter(r=>r.c.dec>0).map(r=>r.t.num));
@@ -307,13 +311,26 @@ function saveT(){LS.set(K+'t',tickets)}
 
 // ---------- formulario ----------
 function syncSh(){const on=$('fSh').checked;$('shBox').classList.toggle('on',on);$('fAmtL').textContent=on?'Precio del décimo (€)':'Cuánto pone (€)';$('fWhoL').textContent=on?'Quiénes (separados por comas)':'Quién lo juega';$('fWho').placeholder=on?'Ana, Luis, Marta':'Nombre';const n=parseInt($('fN').value,10),a=parseFloat($('fAmt').value.replace(',','.'));$('shHint').textContent=on&&n>=2&&a>0?E(a/n)+' cada uno. Si no ponéis todos los nombres, el resto se cuenta como «Otros».':''}
+$('fNum').addEventListener('input',()=>{if($('msg').querySelector('.dupw'))$('msg').innerHTML=''});
 $('fSh').addEventListener('change',syncSh);$('fN').addEventListener('input',syncSh);$('fAmt').addEventListener('input',syncSh);
+let dupOk=null;
 $('f').addEventListener('submit',e=>{
  e.preventDefault();
  const num=$('fNum').value.replace(/\D/g,''),amt=parseFloat($('fAmt').value.replace(',','.')),shared=$('fSh').checked,n=parseInt($('fN').value,10);
  if(num.length!==5){$('msg').textContent='El número tiene que tener 5 cifras (por ejemplo 04512).';return}
  if(!(amt>0)){$('msg').textContent='Indicad cuánto se juega en euros (20 € es un décimo entero).';return}
  if(shared&&!(n>=2&&n<=100)){$('msg').textContent='Indicad entre cuántas personas se comparte (2 o más).';return}
+ const dups=tickets.filter(t=>t.num===num);
+ if(dups.length&&dupOk!==num){
+  dupOk=null;const m=$('msg');m.innerHTML='';
+  const who=dups.map(t=>(t.who||'sin nombre')+' ('+E(+t.amt||0)+')').join(', ');
+  const p=document.createElement('div');p.className='dupw';p.textContent='Atención: el '+num+' ya está en la lista'+(dups.length>1?' '+dups.length+' veces':'')+': '+who+'. ¿Es otro décimo distinto del mismo número?';m.append(p);
+  const row=document.createElement('div');row.className='duprow';
+  const b1=document.createElement('button');b1.type='button';b1.textContent='Sí, añadir otro décimo';b1.onclick=()=>{dupOk=num;$('f').requestSubmit()};
+  const b2=document.createElement('button');b2.type='button';b2.textContent='No, era repetido';b2.onclick=()=>{m.innerHTML='';$('fNum').value='';$('fNum').focus()};
+  row.append(b1,b2);m.append(row);return;
+ }
+ dupOk=null;
  tickets.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),num,who:$('fWho').value.trim().slice(0,shared?200:40),amt,shared,n:shared?n:1,note:$('fNote').value.trim().slice(0,80),at:Date.now()});
  saveT();render();$('msg').textContent='';$('fNum').value='';$('fNote').value='';$('fSh').checked=false;$('fN').value='2';syncSh();$('fNum').focus();
 });
