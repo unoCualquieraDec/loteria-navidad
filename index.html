@@ -226,7 +226,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
   <h2>Nuestros números</h2>
   <div id="tks"></div>
   <p id="empty">Todavía no hay ningún número. Añadid el primero arriba.</p>
-  <div class="share"><button id="shBtn" type="button">Compartir esta lista</button><span id="shMsg">La lista se guarda en este dispositivo. Para pasársela a otros, compartid el enlace: quien lo abra cargará los mismos números.</span><input id="shUrl" readonly aria-label="Enlace para compartir"></div>
+  <div class="share"><button id="shBtn" type="button">Enviar una copia de la lista</button><span id="shMsg">Cada móvil guarda su propia lista. Este botón crea un enlace con una copia de la lista tal como está ahora: sirve para pasársela a otros y como copia de seguridad. Si después añadís números, enviad una copia nueva.</span><input id="shUrl" readonly aria-label="Enlace para compartir"></div>
   <div id="imp"></div>
  </div>
 </section>
@@ -499,11 +499,11 @@ $('rg').addEventListener('input',e=>{
 const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
 $('shBtn').addEventListener('click',async()=>{
- if(!tickets.length){$('shMsg').textContent='Añadid algún número antes de compartir.';return}
+ if(!tickets.length){$('shMsg').textContent='Añadid algún número antes de enviar la copia.';return}
  const data=tickets.map(t=>[t.num,t.who,t.amt,t.shared?t.n:0,t.note,t.qty||1]);
  const url=location.origin+location.pathname+(TEST?'?prueba='+TEST:'')+'#l='+b64e(JSON.stringify(data));
  $('shUrl').value=url;$('shUrl').classList.add('on');
- try{await navigator.clipboard.writeText(url);$('shMsg').textContent='Enlace copiado. Pegadlo en el grupo de WhatsApp.'}catch{$('shUrl').select();$('shMsg').textContent='Copiad este enlace y pasadlo al grupo:'}
+ try{await navigator.clipboard.writeText(url);$('shMsg').textContent='Enlace copiado. Pegadlo en el grupo de WhatsApp y guardadlo: también os sirve de copia de seguridad.'}catch{$('shUrl').select();$('shMsg').textContent='Copiad este enlace con la copia de la lista y pasadlo al grupo:'}
 });
 function checkImport(){
  const m=location.hash.match(/^#l=([\w-]+)/);if(!m)return;
