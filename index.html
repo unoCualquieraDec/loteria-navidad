@@ -29,10 +29,19 @@ button{min-height:44px;border:0;border-radius:10px;padding:0 18px;cursor:pointer
 <style>
 header{position:relative;overflow:hidden;background:radial-gradient(ellipse at 80% 0,#1b6b45,var(--green) 55%,#06291a);color:#fff8ee;padding:0 0 30px}
 header .w{position:relative}
-header h1{font-family:"Mountains of Christmas",Archivo,serif;font-size:clamp(40px,7.5vw,68px);color:var(--gold);text-shadow:0 2px 0 #06291a}
+header h1{margin-top:4px}
+.ttl .t1{display:block;font:600 clamp(15px,3.6vw,20px)/1.2 Archivo,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#e6f2ea;margin-bottom:2px}
+.ttl .t1::before,.ttl .t1::after{content:"✦";color:var(--gold);font-size:.8em;margin:0 .6em;vertical-align:.1em}
+.ttl .t1::before{margin-left:0}
+.ttl .t2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.ttl .t3{font:700 clamp(58px,15vw,96px)/1 "Mountains of Christmas",Archivo,serif;color:var(--gold);text-shadow:0 3px 0 #06291a,0 0 26px rgba(242,193,78,.35)}
+.ttl .yr{font:800 clamp(22px,5.5vw,34px)/1 Archivo,sans-serif;letter-spacing:.06em;color:#fff8ee;background:var(--red);border:3px solid var(--gold);border-radius:12px;padding:6px 12px 5px;box-shadow:0 4px 0 #5a0b10;transform:rotate(-4deg);font-variant-numeric:lining-nums}
 .gar{display:block;width:100%;height:70px}
-.snow{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2px 2px at 90px 120px,#fff,transparent),radial-gradient(3px 3px at 160px 60px,#fff,transparent),radial-gradient(2px 2px at 230px 180px,#fff,transparent),radial-gradient(1.5px 1.5px at 300px 90px,#fff,transparent);background-size:320px 220px;opacity:.55;animation:fall 14s linear infinite}
-@keyframes fall{to{background-position:40px 220px}}
+.snow{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.snow i{position:absolute;top:-20px;color:#fff;font-style:normal;line-height:1;opacity:.85;animation:copo linear infinite;will-change:transform;text-shadow:0 0 6px rgba(255,255,255,.5)}
+@keyframes copo{0%{transform:translate3d(0,-20px,0) rotate(0)}50%{transform:translate3d(18px,50vh,0) rotate(180deg)}100%{transform:translate3d(-6px,110vh,0) rotate(360deg)}}
+header .w,header .gar{position:relative;z-index:1}
+@media (prefers-reduced-motion:reduce){.snow{display:none}}
 .tree{position:absolute;right:18px;bottom:-30px;width:min(30vw,230px);opacity:.95}
 @media(max-width:700px){.tree{display:none}}
 header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
@@ -44,6 +53,15 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 .cdu b{display:block;font:800 clamp(28px,6vw,44px)/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
 .cdu span{font-size:13px;color:#4a3a3c}
 .cdm{font:800 clamp(22px,4.5vw,32px)/1.2 Archivo,sans-serif;color:var(--gold)}
+.live{display:flex;align-items:center;gap:16px;background:rgba(0,0,0,.22);border:2px solid rgba(242,193,78,.55);border-radius:16px;padding:12px 18px 12px 12px;max-width:560px}
+.live svg{width:78px;height:78px;flex:none}
+.live .cage{transform-origin:40px 36px;animation:gira 2.2s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.live .lt{font:800 clamp(22px,5vw,30px)/1.1 Archivo,sans-serif;color:var(--gold)}
+.live .ls{font-size:14px;color:#e6f2ea;margin-top:4px}
+.onair{display:inline-flex;align-items:center;gap:7px;background:var(--red);color:#fff;font:800 12px/1 Archivo,sans-serif;letter-spacing:.12em;border-radius:99px;padding:5px 11px;margin-bottom:6px}
+.onair::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:late 1.2s ease-in-out infinite}
+@keyframes late{50%{opacity:.2}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:22px}
 .kpi{background:rgba(0,0,0,.22);border:1px solid rgba(242,193,78,.35);border-radius:14px;padding:14px 16px}
 .kpi b{display:block;font-size:clamp(26px,4.5vw,40px);line-height:1.1;font-weight:800}
@@ -53,11 +71,11 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 #status{font-size:14px;margin-top:14px;color:#cfe8d8}
 </style>
 <header>
- <div class="snow"></div>
+ <div class="snow" id="snow"></div>
  <svg class="gar" viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8 Q150 60 300 8 T600 8 T900 8 T1200 8" fill="none" stroke="#2f8a57" stroke-width="10" stroke-linecap="round"/><path d="M0 8 Q150 60 300 8 T600 8 T900 8 T1200 8" fill="none" stroke="#164f31" stroke-width="3" stroke-dasharray="4 8"/><g stroke="#f2c14e" stroke-width="2"><line x1="150" y1="34" x2="150" y2="46"/><line x1="450" y1="34" x2="450" y2="46"/><line x1="750" y1="34" x2="750" y2="46"/><line x1="1050" y1="34" x2="1050" y2="46"/><line x1="75" y1="24" x2="75" y2="38"/><line x1="375" y1="24" x2="375" y2="38"/><line x1="675" y1="24" x2="675" y2="38"/><line x1="975" y1="24" x2="975" y2="38"/></g><g><circle cx="150" cy="56" r="10" fill="#b3121f"/><circle cx="450" cy="56" r="10" fill="#f2c14e"/><circle cx="750" cy="56" r="10" fill="#b3121f"/><circle cx="1050" cy="56" r="10" fill="#f2c14e"/><circle cx="75" cy="46" r="8" fill="#f2c14e"/><circle cx="375" cy="46" r="8" fill="#b3121f"/><circle cx="675" cy="46" r="8" fill="#f2c14e"/><circle cx="975" cy="46" r="8" fill="#b3121f"/></g></svg>
  <svg class="tree" viewBox="0 0 200 240" aria-hidden="true"><polygon points="100,20 40,110 70,110 25,180 80,180 30,230 170,230 120,180 175,180 130,110 160,110" fill="#1f7a4c"/><polygon points="100,20 70,110 100,90" fill="#2f9a60"/><polygon points="100,2 106,16 121,16 109,25 113,39 100,31 87,39 91,25 79,16 94,16" fill="#f2c14e"/><g><circle cx="80" cy="100" r="7" fill="#b3121f"/><circle cx="122" cy="135" r="7" fill="#f2c14e"/><circle cx="70" cy="165" r="7" fill="#f2c14e"/><circle cx="130" cy="200" r="8" fill="#b3121f"/><circle cx="95" cy="190" r="6" fill="#fff"/><circle cx="110" cy="70" r="6" fill="#fff"/></g></svg>
  <div class="w">
-  <h1>Nuestros décimos de Navidad <span class="yr">2026</span></h1>
+  <h1 class="ttl"><span class="t1">Nuestros décimos de</span> <span class="t2"><span class="t3">Navidad</span> <span class="yr">2026</span></span></h1>
   <div id="cd" aria-live="polite"><div class="cdl" id="cdL">Faltan para el sorteo</div><div class="cdg" id="cdG"></div></div>
   <div class="kpis">
    <div class="kpi"><b id="kJug">0 €</b><span>jugado entre todos</span></div>
@@ -175,9 +193,11 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 <style>
 .list{padding:28px 0}
 .tk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
-.tk .num{font-size:28px;background:var(--card);border:2px solid var(--red);outline:2px dashed var(--gold);outline-offset:-7px;border-radius:10px;padding:6px 16px;color:var(--redk)}
+.tk .num{width:104px;height:104px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:25px;letter-spacing:.02em;color:#4a1d08;background:radial-gradient(circle at 34% 28%,#fffbe8 0,#f6dd8f 22%,#e2b24c 58%,#a86f1c 100%);box-shadow:inset -6px -8px 14px rgba(90,45,0,.35),inset 4px 5px 10px rgba(255,255,255,.55),0 5px 10px rgba(0,0,0,.25);position:relative}
+.tk .num::after{content:"";position:absolute;left:24%;top:14%;width:26%;height:16%;border-radius:50%;background:rgba(255,255,255,.7);filter:blur(2px)}
 .tk.won{background:light-dark(#e6f6ec,#0f3a24);border-left:5px solid var(--win);border-radius:12px;padding:14px 12px;margin:8px 0;border-bottom-color:transparent}
-.tk.won .num{background:#0f7a3d;color:#fff;border-color:#0f7a3d;outline-color:var(--gold)}
+.tk.won .num{color:#fff4cc;background:radial-gradient(circle at 34% 28%,#b8f5cf 0,#3dbb6e 25%,#0f7a3d 60%,#063d1f 100%);box-shadow:inset -6px -8px 14px rgba(0,30,10,.45),inset 4px 5px 10px rgba(255,255,255,.4),0 0 0 3px var(--gold),0 0 18px rgba(242,193,78,.75);animation:brilla 2.4s ease-in-out infinite}
+@keyframes brilla{50%{box-shadow:inset -6px -8px 14px rgba(0,30,10,.45),inset 4px 5px 10px rgba(255,255,255,.4),0 0 0 3px var(--gold),0 0 30px rgba(242,193,78,1)}}
 .won-tag{display:inline-block;background:var(--win);color:light-dark(#fff,#062012);font-size:12px;font-weight:800;border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:2px}
 .tk.won .why{color:var(--win);font-weight:700}
 .who{font-weight:600}.meta{font-size:14px;color:var(--mut)}
@@ -197,7 +217,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 #imp.on{display:block}
 #imp .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 #impN{background:none;color:var(--mut);text-decoration:underline}
-@media(max-width:560px){.tk{grid-template-columns:minmax(0,1fr) auto}.tk .num{grid-column:1/-1;justify-self:start}.why{grid-column:1/-1}}
+@media(max-width:560px){.tk{grid-template-columns:auto minmax(0,1fr);gap:4px 14px}.tk .num{grid-row:1/3;width:84px;height:84px;font-size:21px;align-self:start}.tk .amt{grid-column:2;text-align:start;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}.tk .amt small{display:inline}.tk .del{margin-left:auto}.why{grid-column:1/-1}}
 </style>
 <section class="list">
  <div class="w">
@@ -585,11 +605,18 @@ function tick(){
   const u=[[d,d===1?'día':'días'],[h,'horas'],[m,'min'],[sec,'seg']].filter((v,i)=>i>0||d>0);
   $('cdL').textContent='Faltan para el sorteo (22 de diciembre, 9:00)';
   g.innerHTML=u.map(([v,l])=>`<div class="cdu"><b>${String(v).padStart(2,'0')}</b><span>${l}</span></div>`).join('');
- }else if(now<END){$('cdL').textContent='22 de diciembre';g.innerHTML='<div class="cdm">¡El sorteo está en marcha! Los premios aparecen abajo según salen.</div>'}
+ }else if(now<END){if(!g.querySelector('.live')){$('cdL').textContent='22 de diciembre';g.innerHTML='<div class="live"><svg viewBox="0 0 80 80" aria-hidden="true"><path d="M22 74h36M40 60v14" stroke="#f2c14e" stroke-width="5" stroke-linecap="round"/><g class="cage"><circle cx="40" cy="36" r="25" fill="rgba(242,193,78,.12)" stroke="#f2c14e" stroke-width="3"/><ellipse cx="40" cy="36" rx="10" ry="25" fill="none" stroke="#f2c14e" stroke-width="2"/><path d="M15 36h50M19 23h42M19 49h42" stroke="#f2c14e" stroke-width="2"/><circle cx="33" cy="42" r="5" fill="#f6dd8f"/><circle cx="46" cy="30" r="5" fill="#f6dd8f"/><circle cx="44" cy="46" r="4" fill="#e2b24c"/></g></svg><div><div class="onair">EN DIRECTO</div><div class="lt">¡Sorteo en directo!</div><div class="ls">Los premios aparecen abajo según van saliendo.</div></div></div>'}}
  else{$('cdL').textContent='22 de diciembre';g.innerHTML='<div class="cdm">Sorteo celebrado. Mirad abajo lo que nos ha tocado.</div>';return}
  setTimeout(tick,1000-(Date.now()%1000));
 }
 tick();
+(function(){ // copos de nieve en la cabecera
+ const box=$('snow');if(!box||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const n=matchMedia('(max-width:560px)').matches?22:40,f=document.createDocumentFragment();
+ for(let i=0;i<n;i++){const c=document.createElement('i');c.textContent=Math.random()<.45?'❄':'•';const z=Math.random();
+  c.style.left=(Math.random()*100)+'%';c.style.fontSize=(c.textContent==='❄'?10+z*12:6+z*8)+'px';c.style.opacity=(.45+z*.5).toFixed(2);
+  c.style.animationDuration=(9+ (1-z)*12).toFixed(1)+'s';c.style.animationDelay=(-Math.random()*20).toFixed(1)+'s';f.append(c)}
+ box.append(f)})();
 // ---------- escanear décimo con la cámara ----------
 let ocrLib=null,worker=null,photo=null,sel=null,progress=()=>{};
 function loadOCR(){
