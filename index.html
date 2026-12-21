@@ -575,20 +575,29 @@ async function scanLoop(){
  const v=$('scVid'),hist=[];let i=0;
  try{$('scMsg').textContent='Preparando el lector…';var wk=await getWorker()}catch{$('scMsg').textContent='No se pudo cargar el lector. Revisa la conexión.';return}
  $('scMsg').textContent='Buscando la línea de números…';
- const plan=[['7','adapt',0],['6','adapt',0],['7','adapt',-2],['7','adapt',2],['6','raw',0],['7','adapt',-4],['7','adapt',4]];
+ // lectura rápida de cada fotograma; si se ve la línea pero no sale entera, ráfaga de intentos sobre ese mismo fotograma
+ const quick=[['7','adapt',0,66],['6','adapt',0,90],['7','adapt',0,50]];
+ const burst=[['6','adapt',0,66],['7','adapt',-2,66],['7','adapt',2,66],['7','adapt',0,90],['6','raw',0,66],['7','adapt',-4,66],['7','adapt',4,66]];
+ const done=n=>{closeScanner();$('fNum').value=n;$('msg').textContent='';
+  $('camBox').classList.add('on');$('camOpts').innerHTML='';$('camWrap').style.display='none';$('camHint').style.display='none';
+  $('camMsg').textContent='Leído con la cámara: '+n+'. Compruébalo con el décimo; si no es correcto, corrígelo o pulsa «Otra foto».';
+  try{navigator.vibrate&&navigator.vibrate(80)}catch{}$('fWho').focus()};
+ const seen=()=>{const c={};hist.forEach(x=>{if(x)c[x]=(c[x]||0)+1});return Object.entries(c).find(([,k])=>k>=2)};
  while(scanning){
   if(!v.videoWidth){await new Promise(r=>setTimeout(r,200));continue}
-  const r=guideRect(),[psm,op,deg]=plan[i++%plan.length];
   try{
-   const cv=variant(v,r,Math.min(4,66/r.h),'gray',op,deg),data=await ocr(wk,cv,psm);if(!scanning)break;
-   const n=parseCode(data.text);hist.push(n);if(hist.length>4)hist.shift();
-   if(n){$('scGuide').classList.add('hit');$('scMsg').textContent='Leyendo: '+n+' (comprobando…)'}
-   else{$('scGuide').classList.remove('hit');$('scMsg').textContent=(data.text||'').includes('>')?'Casi: acerca un poco el móvil y mantenlo quieto.':'Buscando la línea de números… colócala dentro del recuadro.'}
-   const cnt={};hist.forEach(x=>{if(x)cnt[x]=(cnt[x]||0)+1});const ok2=Object.entries(cnt).find(([,c])=>c>=2);
-   if(ok2){closeScanner();$('fNum').value=ok2[0];$('msg').textContent='';
-    $('camBox').classList.add('on');$('camOpts').innerHTML='';$('camWrap').style.display='none';$('camHint').style.display='none';
-    $('camMsg').textContent='Leído con la cámara: '+ok2[0]+'. Compruébalo con el décimo; si no es correcto, corrígelo o pulsa «Otra foto».';
-    $('fWho').focus();return}
+   // congelar el fotograma (solo la zona del recuadro, a resolución completa)
+   const r=guideRect(),fr=document.createElement('canvas');fr.width=Math.round(r.w);fr.height=Math.round(r.h);fr.getContext('2d').drawImage(v,r.x,r.y,r.w,r.h,0,0,fr.width,fr.height);
+   const R={x:0,y:0,w:fr.width,h:fr.height};
+   const[psm,op,deg,t]=quick[i++%quick.length];
+   let data=await ocr(wk,variant(fr,R,Math.min(4,t/R.h),'gray',op,deg),psm);if(!scanning)break;
+   let n=parseCode(data.text);hist.push(n);if(hist.length>5)hist.shift();
+   const sawLine=(data.text||'').includes('>')||(data.text||'').replace(/\D/g,'').length>=12;
+   if(n||sawLine){
+    $('scGuide').classList.add('hit');$('scMsg').textContent=n?'Leyendo: '+n+' (comprobando…)':'Línea encontrada, leyendo… mantén el móvil quieto.';
+    for(const[ps,o,d,tt]of burst){if(!scanning||seen())break;const d2=await ocr(wk,variant(fr,R,Math.min(4,tt/R.h),'gray',o,d),ps);const n2=parseCode(d2.text);if(n2){hist.push(n2);if(hist.length>5)hist.shift();$('scMsg').textContent='Leyendo: '+n2+' (comprobando…)'}}
+   }else{$('scGuide').classList.remove('hit');$('scMsg').textContent='Buscando la línea de números… colócala dentro del recuadro, de cerca y recta.'}
+   const ok2=seen();if(ok2&&scanning){done(ok2[0]);return}
   }catch{await new Promise(r=>setTimeout(r,300))}
  }
 }
