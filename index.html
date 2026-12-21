@@ -97,7 +97,11 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 #scVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #scGuide{position:absolute;left:6%;width:88%;top:58%;transform:translateY(-50%);aspect-ratio:7/1;border:4px solid var(--gold);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.5)}
 #scGuide.hit{border-color:#4fd38a}
-#scTip{position:absolute;left:0;right:0;top:12px;text-align:center;color:#fff;font-weight:600;padding:0 16px;text-shadow:0 1px 3px #000}
+#scTip{position:absolute;left:0;right:0;top:70px;text-align:center;color:#fff;font-weight:600;padding:0 16px;text-shadow:0 1px 3px #000}
+#scMode{position:absolute;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;background:rgba(0,0,0,.55);border:2px solid var(--gold);border-radius:99px;padding:3px;z-index:2}
+#scMode button{min-height:40px;border-radius:99px;background:none;color:#fff;padding:0 16px;font-size:15px;white-space:nowrap}
+#scMode button.on{background:var(--gold);color:#3a1a00}
+#scGuide.big{aspect-ratio:3/1;top:45%}
 #scBar{background:#08170f;color:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
 #scMsg{font-size:15px;min-height:1.5em;text-align:center}
 #scBar .r{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
@@ -135,7 +139,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
    <button class="go" type="submit">Añadir</button>
   </form>
   <div id="msg"></div>
-  <div id="scan" role="dialog" aria-label="Escanear décimo"><div id="scView"><video id="scVid" playsinline muted autoplay></video><div id="scGuide"></div><div id="scTip">Pon dentro del recuadro la línea de números de abajo del décimo, la que lleva el signo «&gt;» (por ejemplo 5102604119&gt;0329217898)</div></div><div id="scBar"><div id="scMsg">Abriendo la cámara…</div><div id="scConf"><div>Número leído</div><b id="scNum"></b><div class="r"><button type="button" id="scYes">Sí, es este</button><button type="button" id="scNo">No, seguir escaneando</button></div></div><div class="r" id="scBtns"><button type="button" id="scShot">Hacer foto con la cámara del móvil</button><button type="button" id="scGal">Elegir una foto</button><button type="button" id="scCancel">Cancelar</button></div></div></div>
+  <div id="scan" role="dialog" aria-label="Escanear décimo"><div id="scView"><video id="scVid" playsinline muted autoplay></video><div id="scMode" role="group" aria-label="Tipo de décimo"><button type="button" data-m="linea">Décimo de papel</button><button type="button" data-m="grande">Resguardo de máquina</button></div><div id="scGuide"></div><div id="scTip">Pon dentro del recuadro la línea de números de abajo del décimo, la que lleva el signo «&gt;» (por ejemplo 5102604119&gt;0329217898)</div></div><div id="scBar"><div id="scMsg">Abriendo la cámara…</div><div id="scConf"><div>Número leído</div><b id="scNum"></b><div class="r"><button type="button" id="scYes">Sí, es este</button><button type="button" id="scNo">No, seguir escaneando</button></div></div><div class="r" id="scBtns"><button type="button" id="scShot">Hacer foto con la cámara del móvil</button><button type="button" id="scGal">Elegir una foto</button><button type="button" id="scCancel">Cancelar</button></div></div></div>
  </div>
 </section>
 
@@ -552,6 +556,22 @@ async function findCode(wk,src,r,vote,onStep,sizes=[1600,1200,2000]){
  }
 }
 let votes=new Map();const best=()=>{let b=[null,0];votes.forEach((v,k)=>{if(v>b[1])b=[k,v]});return b};
+// Resguardos de máquina: no llevan la línea del «>»; el número es el de cifras más grandes, en letra limpia
+function bigScore(data,H,vote,minFrac,W){ // W: si se da, descarta números cortados por el borde del recuadro
+ let best=null;
+ for(const w of data.words||[]){const t=(w.text||'').replace(/\D/g,'');if(t.length!==5||!w.bbox)continue;
+  if(W&&(w.bbox.x0<=26||w.bbox.x1>=W-26||w.bbox.y0<=22||w.bbox.y1>=H-22))continue;
+  const h=(w.bbox.y1-w.bbox.y0)/H,c=w.confidence||0;if(c<80||h<minFrac)continue;if(!best||h>best.h)best={t,h,c}}
+ if(best)vote(best.t,1+best.c/100);return best;
+}
+async function findBig(wk,src,r,vote,onStep){
+ const sizes=[600,900,1200];
+ for(let i=0;i<sizes.length;i++){
+  onStep&&onStep(i,sizes.length);
+  const sc=Math.min(1.6,sizes[i]/Math.max(r.w,r.h));
+  for(const op of['raw','adapt']){const cv=variant(src,r,sc,'gray',op,0,28);bigScore(await ocr(wk,cv,'11'),cv.height,vote,.03);if(best()[1]>=3.5)return}
+ }
+}
 async function readNumber(){
  const msg=$('camMsg'),opts=$('camOpts');opts.innerHTML='';$('camRead').disabled=true;votes=new Map();
  const vote=(n,w)=>votes.set(n,(votes.get(n)||0)+w);
@@ -559,10 +579,17 @@ async function readNumber(){
   msg.textContent='Preparando el lector (la primera vez tarda unos segundos)…';
   const wk=await getWorker();
   const crop=sel&&sel.w>20&&sel.h>10,r=crop?sel:{x:0,y:0,w:photo.width,h:photo.height};
+  if(crop&&r.w/r.h<=4){ // han marcado el número grande (resguardo)
+   for(const[t,op]of[[130,'raw'],[130,'adapt'],[100,'raw'],[160,'raw']]){msg.textContent='Leyendo el número…';const cv=variant(photo,r,Math.min(4,t/r.h),'gray',op);const d=await ocr(wk,cv,'11');bigScore(d,cv.height,vote,.2,cv.width);if(best()[1]>=3.5)break}
+  }
   if(crop&&r.w/r.h>4){ // han marcado la línea: leerla directamente
    for(const[psm,op,t]of[['7','adapt',64],['6','adapt',64],['7','adapt',48],['6','raw',64],['7','adapt',85]]){msg.textContent='Leyendo la línea…';const cv=variant(photo,{x:r.x,y:r.y,w:r.w,h:r.h},Math.min(4,t/r.h),'gray',op);const n=parseCode((await ocr(wk,cv,psm)).text);if(n)vote(n,1.5);if(best()[1]>=3)break}
   }
   if(best()[1]<3)await findCode(wk,photo,r,vote,(i,n)=>{msg.textContent='Buscando la línea de números… '+Math.round(i/n*30)+' %'});
+  if(!votes.size){ // ¿resguardo de máquina? buscar el número grande
+   await findBig(wk,photo,r,vote,(i,n)=>{msg.textContent='Buscando el número grande… '+Math.round(30+i/n*20)+' %'});
+   if(votes.size&&best()[1]<1.8)votes=new Map(); // una sola lectura dudosa no basta
+  }
   if(!votes.size){ // puede estar torcido: probar girando la foto
    const angles=[-2,2,-4,4,-6,6];
    for(let i=0;i<angles.length&&!votes.size;i++){
@@ -572,7 +599,7 @@ async function readNumber(){
    }
   }
   const c=[...votes].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([n])=>n);
-  if(!c.length){msg.textContent='No he encontrado la línea de números de abajo (la del signo «>»). Haz la foto con el décimo entero, recto y con buena luz, o marca esa línea con el dedo y pulsa «Leer número».';return}
+  if(!c.length){msg.textContent='No he encontrado el número. Haz la foto con el décimo entero, recto y con buena luz, o marca con el dedo la línea de abajo (la del «>») o, en los resguardos de máquina, el número grande, y pulsa «Leer número».';return}
   $('fNum').value=c[0];
   msg.textContent='Número: '+c[0]+(c.length>1?'. Si no es ese, toca el correcto. ':'. ')+'Compruébalo con el décimo antes de añadirlo.';
   opts.innerHTML=c.map((n,i)=>`<button type="button" data-n="${n}" class="${i?'':'best'}">${n}</button>`).join('');
@@ -603,10 +630,19 @@ function guideRect(){ // recuadro guía en píxeles del vídeo (object-fit: cove
  return{x,y,w:Math.min(vw-x,g.width/k),h:Math.min(vh-y,g.height/k)};
 }
 function closeScanner(){scanning=false;scanPaused=false;$('scConf').classList.remove('on');$('scMsg').style.display='';$('scan').classList.remove('on');$('scGuide').classList.remove('hit');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('scVid').srcObject=null}
-let scanPaused=false;
+let scanPaused=false,scanMode=(()=>{try{return localStorage.getItem('lnScanMode')||'linea'}catch{return'linea'}})();
+function setMode(m){scanMode=m;try{localStorage.setItem('lnScanMode',m)}catch{}
+ document.querySelectorAll('#scMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+ $('scGuide').classList.toggle('big',m==='grande');
+ $('scTip').textContent=m==='grande'?'Encaja dentro del recuadro las 5 cifras grandes del resguardo':'Pon dentro del recuadro la línea de números de abajo del décimo, la que lleva el signo «>» (por ejemplo 5102604119>0329217898)';
+ scanReset&&scanReset();
+}
+let scanReset=null;
+$('scMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
 async function scanLoop(){
  const v=$('scVid');let i=0,frame=0;
  const reads=[]; // {n,full,f}
+ scanReset=()=>{reads.length=0;$('scGuide').classList.remove('hit')};
  try{$('scMsg').textContent='Preparando el lector…';var wk=await getWorker()}catch{$('scMsg').textContent='No se pudo cargar el lector. Revisa la conexión.';return}
  const quick=[['7','adapt',0,66],['6','adapt',0,90],['7','adapt',0,50]];
  const burst=[['6','adapt',0,66],['7','adapt',-2,66],['7','adapt',2,66],['7','adapt',0,90],['6','raw',0,66]];
@@ -629,6 +665,18 @@ async function scanLoop(){
    const r=guideRect(),fr=document.createElement('canvas');fr.width=Math.round(r.w);fr.height=Math.round(r.h);fr.getContext('2d').drawImage(v,r.x,r.y,r.w,r.h,0,0,fr.width,fr.height);
    const R={x:0,y:0,w:fr.width,h:fr.height},f=++frame;
    const add=t=>{const n=parseCode(t);if(n){reads.push({n,full:parseFull(t),f});if(reads.length>12)reads.shift()}return n};
+   if(scanMode==='grande'){ // resguardo: el número grande ocupa buena parte del recuadro
+    const[t2,op2]=[[130,'raw'],[130,'adapt'],[100,'raw'],[160,'raw']][i++%4];
+    const cv=variant(fr,R,Math.min(4,t2/R.h),'gray',op2),d=await ocr(wk,cv,'11');if(!scanning)break;
+    const b=bigScore(d,cv.height,()=>{},.25,cv.width);
+    if(b){reads.push({n:b.t,full:null,f});if(reads.length>12)reads.shift();$('scGuide').classList.add('hit');say('Leyendo '+b.t+'… mantén el móvil quieto',progress(b.t))}
+    else{$('scGuide').classList.remove('hit');say('Buscando el número… encaja las 5 cifras grandes dentro del recuadro.')}
+    // en resguardos basta con que coincida en 2 fotogramas distintos
+    const cnt={};reads.forEach(r2=>{(cnt[r2.n]=cnt[r2.n]||new Set()).add(r2.f)});
+    const hit=Object.entries(cnt).find(([,fs])=>fs.size>=2);
+    if(hit)reads.push({n:hit[0],full:null,f:-1},{n:hit[0],full:null,f:-2});
+    await new Promise(r=>setTimeout(r,200));
+   }else{
    const[psm,op,deg,t]=quick[i++%quick.length];
    const data=await ocr(wk,variant(fr,R,Math.min(4,t/R.h),'gray',op,deg),psm);if(!scanning)break;
    let n=add(data.text);
@@ -639,6 +687,7 @@ async function scanLoop(){
     say(n?'Leyendo '+n+'… mantén el móvil quieto':'Línea encontrada, leyendo… mantén el móvil quieto',n?progress(n):0);
     await new Promise(r=>setTimeout(r,250)); // esperar a un fotograma distinto
    }else{$('scGuide').classList.remove('hit');say('Buscando la línea de números… colócala dentro del recuadro, de cerca y recta.')}
+   }
    const ok2=decide();
    if(ok2&&scanning){
     scanPaused=true;$('scNum').textContent=ok2;$('scConf').classList.add('on');$('scMsg').style.display='none';$('scBtns').style.display='none';
@@ -653,7 +702,7 @@ async function scanLoop(){
 }
 async function openScanner(){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('camIn').click();return}
- $('scan').classList.add('on');$('scMsg').textContent='Abriendo la cámara…';
+ $('scan').classList.add('on');setMode(scanMode);$('scMsg').textContent='Abriendo la cámara…';
  try{
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}},audio:false});
   const v=$('scVid');v.srcObject=stream;await v.play().catch(()=>{});
