@@ -165,8 +165,8 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 .shr{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:600;color:var(--ink)!important;font-size:16px!important;margin:0!important}
 .chk input{width:24px;height:24px;accent-color:var(--red)}
-.shr .sw{width:100%;justify-content:space-between;gap:14px;border:2px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg);transition:border-color .2s,background .2s}
-.sw .cht{display:flex;flex-direction:column;line-height:1.25}
+.shr .sw{display:flex!important;flex-wrap:nowrap;align-items:center;width:100%;justify-content:space-between;gap:14px;border:2px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg);transition:border-color .2s,background .2s}
+.sw .cht{display:flex;flex-direction:column;line-height:1.25;flex:1}
 .sw .cht b{font-size:17px;font-weight:700}
 .sw .cht small{font-size:13px;font-weight:400;color:var(--mut)}
 .shr .sw input{appearance:none;-webkit-appearance:none;flex:none;width:54px;height:32px;border-radius:99px;background:light-dark(#d9cbb6,#33463a);position:relative;cursor:pointer;margin:0;border:0;padding:0;transition:background .2s}
@@ -187,7 +187,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
   <h2>Añadir un número</h2>
   <form id="f" autocomplete="off">
    <div class="n"><label for="fNum">Número</label><input id="fNum" inputmode="numeric" maxlength="5" placeholder="00000"></div>
-   <div class="cam"><button type="button" id="camBtn"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg> Escanear<span class="dw">décimo</span></button><input type="file" id="camIn" accept="image/*" capture="environment" hidden><input type="file" id="camGal" accept="image/*" hidden></div>
+   <div class="cam"><button type="button" id="camBtn"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg> <span>Escanear<span class="dw"> décimo</span></span></button><input type="file" id="camIn" accept="image/*" capture="environment" hidden><input type="file" id="camGal" accept="image/*" hidden></div>
    <div id="camBox"><div id="camMsg"></div><div id="camWrap"><canvas id="camCv" aria-label="Foto del décimo: arrastra el dedo sobre el número para encuadrarlo"></canvas><div id="camSel"></div></div><div id="camHint">Si el número no es correcto, arrastra el dedo sobre la foto para marcar la línea de números de abajo (la del signo «&gt;») y pulsa «Leer número».</div><div class="camBtns"><button type="button" id="camRead">Leer número</button><button type="button" id="camAgain">Otra foto</button><button type="button" id="camClose">Cerrar</button></div><div id="camOpts"></div></div>
    <div class="wf"><label for="fWho" id="fWhoL">Quién lo juega</label><input id="fWho" placeholder="Nombre"></div>
    <div><label for="fQty">Décimos</label><input id="fQty" inputmode="numeric" value="1"></div>
