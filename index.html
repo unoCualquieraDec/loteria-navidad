@@ -109,13 +109,20 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 #scan.on{display:flex}
 #scView{position:relative;flex:1;overflow:hidden}
 #scVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#scGuide{position:absolute;left:6%;width:88%;top:58%;transform:translateY(-50%);aspect-ratio:7/1;border:4px solid var(--gold);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.5)}
+#scGuide{position:absolute;left:6%;width:88%;top:66%;transform:translateY(-50%);aspect-ratio:7/1;border:4px solid var(--gold);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.5)}
 #scGuide.hit{border-color:#4fd38a}
-#scTip{position:absolute;left:0;right:0;top:70px;text-align:center;color:#fff;font-weight:600;padding:0 16px;text-shadow:0 1px 3px #000}
+#scTip{position:absolute;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));width:min(92%,440px);background:rgba(4,20,13,.82);border:2px solid var(--gold);border-radius:14px;padding:10px 12px;color:#fff;text-align:center;z-index:2}
+#scTip svg{display:block;width:100%;height:auto;max-height:110px;margin:0 auto 6px}
+#scTip b{color:var(--gold)}
+#scTip p{margin:0;font-size:14px;line-height:1.35}
+#scGuide .ghost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.45);font:700 clamp(12px,3.6vw,20px) "Archivo Narrow",monospace;letter-spacing:.06em;white-space:nowrap;overflow:hidden;pointer-events:none}
+#scGuide.big .ghost{font-size:clamp(28px,11vw,64px);letter-spacing:.08em}
+#scGuide.hit .ghost{display:none}
+#scGuide::after{content:"Apunta aquí";position:absolute;left:50%;top:-30px;transform:translateX(-50%);background:var(--gold);color:#3a1a00;font:700 13px Archivo,sans-serif;padding:3px 10px;border-radius:99px;white-space:nowrap}
 #scMode{position:absolute;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;background:rgba(0,0,0,.55);border:2px solid var(--gold);border-radius:99px;padding:3px;z-index:2}
 #scMode button{min-height:40px;border-radius:99px;background:none;color:#fff;padding:0 16px;font-size:15px;white-space:nowrap}
 #scMode button.on{background:var(--gold);color:#3a1a00}
-#scGuide.big{aspect-ratio:3/1;top:45%}
+#scGuide.big{aspect-ratio:3/1;top:64%}
 #scBar{background:#08170f;color:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
 #scMsg{font-size:15px;min-height:1.5em;text-align:center}
 #scBar .r{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
@@ -154,7 +161,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
    <button class="go" type="submit">Añadir</button>
   </form>
   <div id="msg"></div>
-  <div id="scan" role="dialog" aria-label="Escanear décimo"><div id="scView"><video id="scVid" playsinline muted autoplay></video><div id="scMode" role="group" aria-label="Tipo de décimo"><button type="button" data-m="linea">Décimo de papel</button><button type="button" data-m="grande">Resguardo de máquina</button></div><div id="scGuide"></div><div id="scTip">Pon dentro del recuadro la línea de números de abajo del décimo, la que lleva el signo «&gt;» (por ejemplo 5102604119&gt;0329217898)</div></div><div id="scBar"><div id="scMsg">Abriendo la cámara…</div><div id="scConf"><div>Número leído</div><b id="scNum"></b><div class="r"><button type="button" id="scYes">Sí, es este</button><button type="button" id="scNo">No, seguir escaneando</button></div></div><div class="r" id="scBtns"><button type="button" id="scShot">Hacer foto con la cámara del móvil</button><button type="button" id="scGal">Elegir una foto</button><button type="button" id="scCancel">Cancelar</button></div></div></div>
+  <div id="scan" role="dialog" aria-label="Escanear décimo"><div id="scView"><video id="scVid" playsinline muted autoplay></video><div id="scMode" role="group" aria-label="Tipo de décimo"><button type="button" data-m="linea">Décimo de papel</button><button type="button" data-m="grande">Resguardo de máquina</button></div><div id="scGuide"><span class="ghost" id="scGhost"></span></div><div id="scTip">Pon dentro del recuadro la línea de números de abajo del décimo, la que lleva el signo «&gt;» (por ejemplo 5102604119&gt;0329217898)</div></div><div id="scBar"><div id="scMsg">Abriendo la cámara…</div><div id="scConf"><div>Número leído</div><b id="scNum"></b><div class="r"><button type="button" id="scYes">Sí, es este</button><button type="button" id="scNo">No, seguir escaneando</button></div></div><div class="r" id="scBtns"><button type="button" id="scShot">Hacer foto con la cámara del móvil</button><button type="button" id="scGal">Elegir una foto</button><button type="button" id="scCancel">Cancelar</button></div></div></div>
  </div>
 </section>
 
@@ -714,10 +721,18 @@ function guideRect(){ // recuadro guía en píxeles del vídeo (object-fit: cove
 }
 function closeScanner(){scanning=false;scanPaused=false;$('scConf').classList.remove('on');$('scMsg').style.display='';$('scan').classList.remove('on');$('scGuide').classList.remove('hit');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('scVid').srcObject=null}
 let scanPaused=false,scanMode=(()=>{try{return localStorage.getItem('lnScanMode')||'linea'}catch{return'linea'}})();
+// Dibujos que enseñan a qué apuntar en cada tipo de décimo (la zona dorada es la que hay que encuadrar)
+const ILL={
+ linea:'<svg viewBox="0 0 320 120" aria-hidden="true"><rect x="2" y="2" width="316" height="116" rx="8" fill="#fbf3e4"/><rect x="10" y="12" width="70" height="70" rx="4" fill="#7a4b2a"/><text x="92" y="22" font-size="9" fill="#555" font-family="Archivo,sans-serif">LOTERÍA NACIONAL · NAVIDAD</text><text x="92" y="58" font-size="34" font-weight="800" fill="#bbb" font-family="Archivo,sans-serif" letter-spacing="3">32921</text><line x1="92" y1="34" x2="230" y2="62" stroke="#ccc" stroke-width="1.5"/><line x1="110" y1="30" x2="250" y2="60" stroke="#ccc" stroke-width="1.5"/><rect x="250" y="12" width="60" height="70" rx="6" fill="#e8d9b5"/><g fill="#555"><rect x="92" y="70" width="2" height="12"/><rect x="96" y="70" width="1" height="12"/><rect x="100" y="70" width="3" height="12"/><rect x="106" y="70" width="1" height="12"/><rect x="110" y="70" width="2" height="12"/><rect x="115" y="70" width="1" height="12"/><rect x="119" y="70" width="3" height="12"/><rect x="125" y="70" width="2" height="12"/><rect x="130" y="70" width="1" height="12"/><rect x="134" y="70" width="2" height="12"/><rect x="139" y="70" width="3" height="12"/><rect x="145" y="70" width="1" height="12"/></g><rect x="84" y="88" width="230" height="24" rx="5" fill="rgba(242,193,78,.25)" stroke="#f2c14e" stroke-width="3"/><text x="199" y="105" text-anchor="middle" font-size="14" font-weight="700" fill="#222" font-family="Archivo Narrow,monospace" letter-spacing="1">5102604119&gt;0329217898</text></svg>',
+ grande:'<svg viewBox="0 0 320 120" aria-hidden="true"><rect x="2" y="2" width="316" height="116" rx="8" fill="#fff"/><rect x="10" y="10" width="60" height="44" rx="3" fill="#4a86c8"/><g fill="#222"><rect x="12" y="66" width="44" height="44"/></g><g fill="#fff"><rect x="18" y="72" width="10" height="10"/><rect x="40" y="72" width="10" height="10"/><rect x="18" y="94" width="10" height="10"/><rect x="33" y="88" width="6" height="6"/></g><text x="190" y="18" text-anchor="middle" font-size="9" fill="#555" font-family="Archivo,sans-serif">S.E. LOTERÍAS Y APUESTAS DEL ESTADO</text><rect x="104" y="24" width="172" height="46" rx="6" fill="rgba(242,193,78,.25)" stroke="#f2c14e" stroke-width="3"/><text x="190" y="61" text-anchor="middle" font-size="40" font-weight="800" fill="#222" font-family="Archivo,sans-serif" letter-spacing="2">55691</text><text x="190" y="84" text-anchor="middle" font-size="10" font-weight="700" fill="#333" font-family="Archivo,sans-serif">LOTERÍA NACIONAL · NAVIDAD</text><text x="190" y="108" text-anchor="middle" font-size="8" fill="#888" font-family="Archivo,sans-serif">13242-0502-16494-26807-16036…</text><rect x="284" y="12" width="26" height="96" rx="4" fill="#c9d6ef"/></svg>'
+};
 function setMode(m){scanMode=m;try{localStorage.setItem('lnScanMode',m)}catch{}
  document.querySelectorAll('#scMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
  $('scGuide').classList.toggle('big',m==='grande');
- $('scTip').textContent=m==='grande'?'Encaja dentro del recuadro las 5 cifras grandes del resguardo':'Pon dentro del recuadro la línea de números de abajo del décimo, la que lleva el signo «>» (por ejemplo 5102604119>0329217898)';
+ $('scTip').innerHTML=ILL[m]+(m==='grande'
+  ?'<p>Apunta a las <b>5 cifras grandes</b> del resguardo y que llenen el recuadro.</p>'
+  :'<p>Apunta a la <b>fila de números pequeños de abajo del todo</b>, la que tiene el signo <b>«&gt;»</b>. No a las cifras grandes.</p>');
+ $('scGhost').textContent=m==='grande'?'55691':'5102604119>0329217898';
  scanReset&&scanReset();
 }
 let scanReset=null;
