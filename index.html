@@ -374,7 +374,7 @@ const b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/
 $('shBtn').addEventListener('click',async()=>{
  if(!tickets.length){$('shMsg').textContent='Añadid algún número antes de compartir.';return}
  const data=tickets.map(t=>[t.num,t.who,t.amt,t.shared?t.n:0,t.note]);
- const url=location.href.split('#')[0]+'#l='+b64e(JSON.stringify(data));
+ const url=location.origin+location.pathname+(TEST?'?prueba='+TEST:'')+'#l='+b64e(JSON.stringify(data));
  $('shUrl').value=url;$('shUrl').classList.add('on');
  try{await navigator.clipboard.writeText(url);$('shMsg').textContent='Enlace copiado. Pegadlo en el grupo de WhatsApp.'}catch{$('shUrl').select();$('shMsg').textContent='Copiad este enlace y pasadlo al grupo:'}
 });
