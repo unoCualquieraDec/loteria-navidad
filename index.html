@@ -80,6 +80,8 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #toast{white-space:nowrap;width:max-content}
 #toast b{color:var(--gold);font:800 22px "Archivo Narrow",sans-serif;letter-spacing:.08em;margin:0 4px}
+.scanok{background:#e3f6ea;color:#0b4a28;border:2px solid #4fd38a;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:600}
+#fNum.flash{outline:4px solid #4fd38a;outline-offset:2px;background:#e3f6ea;color:#0b4a28}
 .dupw{background:#fff3c4;color:#5a3a00;border:2px solid var(--gold);border-radius:10px;padding:10px 12px;font-size:15px;font-weight:600}
 .duprow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.duprow button:first-child{background:var(--red);color:#fff}.duprow button:last-child{background:var(--card);color:var(--ink);border:2px solid var(--line)}
 .rep{display:inline-block;background:var(--gold);color:#3a1a00;font-size:12px;font-weight:700;border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:2px}
@@ -321,11 +323,21 @@ function saveT(){LS.set(K+'t',tickets)}
 function syncSh(){const on=$('fSh').checked;$('shBox').classList.toggle('on',on);$('fAmtL').textContent=on?'Precio del décimo (€)':'Cuánto pone (€)';$('fWhoL').textContent=on?'Quiénes (separados por comas)':'Quién lo juega';$('fWho').placeholder=on?'Ana, Luis, Marta':'Nombre';const n=parseInt($('fN').value,10),a=parseFloat($('fAmt').value.replace(',','.'));$('shHint').textContent=on&&n>=2&&a>0?E(a/n)+' cada uno. Si no ponéis todos los nombres, el resto se cuenta como «Otros».':''}
 $('fNum').addEventListener('input',()=>{if($('msg').querySelector('.dupw'))$('msg').innerHTML=''});
 $('fSh').addEventListener('change',syncSh);$('fN').addEventListener('input',syncSh);$('fAmt').addEventListener('input',syncSh);
+let scanClosedAt=0;
+// Tras escanear: el número queda en la casilla y se espera a que el usuario complete y pulse «Añadir»
+function scanFilled(n){
+ closeScanner();scanPaused=false;scanClosedAt=Date.now();
+ $('fNum').value=n;$('camBox').classList.remove('on');
+ const m=$('msg');m.innerHTML='';const d=document.createElement('div');d.className='scanok';d.textContent='Número '+n+' leído. Completa quién lo juega, marca si es compartido y pulsa «Añadir».';m.append(d);
+ $('fNum').classList.add('flash');setTimeout(()=>$('fNum').classList.remove('flash'),2500);
+ setTimeout(()=>$('f').scrollIntoView({block:'start',behavior:'smooth'}),50);
+}
 let toastT=null;
 function toast(num,extra){const t=$('toast');t.textContent='';t.append('✓ Número');const b=document.createElement('b');b.textContent=num;t.append(b,'añadido'+(extra||''));t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1600)}
 let dupOk=null;
 $('f').addEventListener('submit',e=>{
  e.preventDefault();
+ if(Date.now()-scanClosedAt<1200)return; // evita que el toque que cierra la cámara pulse «Añadir»
  const num=$('fNum').value.replace(/\D/g,''),amt=parseFloat($('fAmt').value.replace(',','.')),shared=$('fSh').checked,n=parseInt($('fN').value,10);
  if(num.length!==5){$('msg').textContent='El número tiene que tener 5 cifras (por ejemplo 04512).';return}
  if(!(amt>0)){$('msg').textContent='Indicad cuánto se juega en euros (20 € es un décimo entero).';return}
@@ -694,7 +706,7 @@ async function scanLoop(){
     try{navigator.vibrate&&navigator.vibrate(80)}catch{}
     const ans=await new Promise(res=>{$('scYes').onclick=()=>res(true);$('scNo').onclick=()=>res(false)});
     $('scConf').classList.remove('on');$('scMsg').style.display='';$('scBtns').style.display='';
-    if(ans){closeScanner();scanPaused=false;$('fNum').value=ok2;$('msg').textContent='';$('camBox').classList.remove('on');$('fWho').focus();$('msg').textContent='Número '+ok2+' leído con la cámara. Completa el resto y pulsa «Añadir».';return}
+    if(ans){scanFilled(ok2);return}
     reads.length=0;scanPaused=false;$('scGuide').classList.remove('hit');say('De acuerdo, sigo buscando. Acerca el décimo y mantenlo recto.');
    }
   }catch{await new Promise(r=>setTimeout(r,300))}
