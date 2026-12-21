@@ -80,9 +80,10 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 #camBtn{background:var(--gold);color:#3a1a00;display:inline-flex;align-items:center;gap:8px;width:100%;justify-content:center}
 #camBox{grid-column:1/-1;display:none;background:var(--bg);border:2px dashed var(--gold);border-radius:12px;padding:12px}
 #camBox.on{display:block}
-#camWrap{position:relative;max-width:520px;touch-action:none;user-select:none;-webkit-user-select:none;margin-bottom:10px}
+#camWrap{position:relative;max-width:520px;touch-action:none;user-select:none;-webkit-user-select:none;margin-bottom:10px;overflow:hidden;border-radius:8px;isolation:isolate}
 #camCv{display:block;width:100%;height:auto;border-radius:8px;cursor:crosshair}
-#camSel{position:absolute;border:3px solid var(--gold);box-shadow:0 0 0 9999px rgba(0,0,0,.45);border-radius:4px;display:none;pointer-events:none}
+#camSel{position:absolute;border:3px solid var(--gold);box-shadow:0 0 0 2000px rgba(0,0,0,.35);border-radius:4px;display:none;pointer-events:none}
+#camHint{font-size:13px;color:var(--mut);margin:-4px 0 10px}
 #scan{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column}
 #scan.on{display:flex}
 #scView{position:relative;flex:1;overflow:hidden}
@@ -117,7 +118,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
   <form id="f" autocomplete="off">
    <div class="n"><label for="fNum">Número</label><input id="fNum" inputmode="numeric" maxlength="5" placeholder="00000"></div>
    <div class="cam"><button type="button" id="camBtn"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg> Escanear décimo</button><input type="file" id="camIn" accept="image/*" capture="environment" hidden></div>
-   <div id="camBox"><div id="camMsg"></div><div id="camWrap"><canvas id="camCv" aria-label="Foto del décimo: arrastra el dedo sobre el número para encuadrarlo"></canvas><div id="camSel"></div></div><div class="camBtns"><button type="button" id="camRead">Leer número</button><button type="button" id="camAgain">Otra foto</button><button type="button" id="camClose">Cerrar</button></div><div id="camOpts"></div></div>
+   <div id="camBox"><div id="camMsg"></div><div id="camWrap"><canvas id="camCv" aria-label="Foto del décimo: arrastra el dedo sobre el número para encuadrarlo"></canvas><div id="camSel"></div></div><div id="camHint">Si el número no es correcto, arrastra el dedo sobre la foto para marcar solo las 5 cifras grandes y pulsa «Leer número».</div><div class="camBtns"><button type="button" id="camRead">Leer número</button><button type="button" id="camAgain">Otra foto</button><button type="button" id="camClose">Cerrar</button></div><div id="camOpts"></div></div>
    <div><label for="fWho" id="fWhoL">Quién lo juega</label><input id="fWho" placeholder="Nombre"></div>
    <div><label for="fAmt" id="fAmtL">Cuánto pone (€)</label><input id="fAmt" inputmode="decimal" value="20"></div>
    <div class="note"><label for="fNote">Nota (opcional)</label><input id="fNote" placeholder="Ej.: el del bar, participación de la peña"></div>
@@ -515,7 +516,7 @@ function showSel(){const s=$('camSel');if(!sel||!photo){s.style.display='none';r
  addEventListener('resize',showSel);
 }
 function openPhoto(src,preSel){
- photo=src;sel=preSel||null;$('camBox').classList.add('on');$('camOpts').innerHTML='';
+ $('camHint').style.display='';photo=src;sel=preSel||null;$('camBox').classList.add('on');$('camOpts').innerHTML='';
  drawPhoto();showSel();$('camBox').scrollIntoView({block:'nearest',behavior:'smooth'});readNumber();
 }
 // --- visor de cámara en directo ---
@@ -541,11 +542,11 @@ async function scanLoop(){
    let best=null;(data.words||[]).forEach(w=>{const t=(w.text||'').replace(/\D/g,'');if(t.length===5&&(w.confidence||0)>=55&&(!best||w.confidence>best[1]))best=[t,w.confidence]});
    const all=(data.text||'').replace(/\D/g,'');if(!best&&all.length===5&&(data.confidence||0)>=55)best=[all,data.confidence];
    hist.push(best?best[0]:null);if(hist.length>4)hist.shift();
-   if(best){$('scGuide').classList.add('hit');$('scMsg').textContent='Leyendo… '+best[0]}else{$('scGuide').classList.remove('hit');$('scMsg').textContent='Buscando el número… acerca o aleja el décimo para que las cifras llenen el recuadro.'}
+   if(best){$('scGuide').classList.add('hit');$('scMsg').textContent='Leyendo: '+best[0]+' (comprobando…)'}else{$('scGuide').classList.remove('hit');$('scMsg').textContent='Buscando el número… acerca o aleja el décimo para que las cifras llenen el recuadro.'}
    const cnt={};hist.forEach(n=>{if(n)cnt[n]=(cnt[n]||0)+1});const ok2=Object.entries(cnt).find(([,c])=>c>=2);
    if(ok2){closeScanner();$('fNum').value=ok2[0];$('camBox').classList.remove('on');$('msg').textContent='';$('fNum').focus();$('fNum').select?.();
     $('camBox').classList.add('on');$('camOpts').innerHTML='';$('camMsg').textContent='Leído con la cámara: '+ok2[0]+'. Compruébalo con el décimo; si no es correcto, corrígelo o pulsa «Otra foto».';
-    $('camWrap').style.display='none';return}
+    $('camWrap').style.display='none';$('camHint').style.display='none';return}
   }catch{await new Promise(r=>setTimeout(r,300))}
  }
 }
