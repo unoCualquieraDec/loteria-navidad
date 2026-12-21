@@ -250,6 +250,8 @@ footer{border-top:12px solid transparent;border-image:repeating-linear-gradient(
  </div>
 </footer>
 
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="party" role="alertdialog" aria-modal="true" aria-labelledby="pTitle"><canvas id="pCv"></canvas><div class="pBox"><div id="pTitle"></div><div id="pList"></div><button type="button" id="pOk">¡Qué alegría!</button></div></div>
 <script>
 {
 const TEST=(new URLSearchParams(location.search).get('prueba')||'').replace(/\D/g,'').slice(0,4); // ?prueba=2025 carga el sorteo de ese año sin tocar vuestra lista
@@ -796,7 +798,5 @@ addEventListener('hashchange',checkImport);
 refresh();syncSh();checkImport();poll();
 }
 </script>
-<div id="toast" role="status" aria-live="polite"></div>
-<div id="party" role="alertdialog" aria-modal="true" aria-labelledby="pTitle"><canvas id="pCv"></canvas><div class="pBox"><div id="pTitle"></div><div id="pList"></div><button type="button" id="pOk">¡Qué alegría!</button></div></div>
 </body>
 </html>
