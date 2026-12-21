@@ -78,6 +78,18 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 #msg{font-size:14px;color:var(--redk);min-height:1.4em;margin-top:6px}
 #toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-20px);background:var(--green);color:#fff;border:2px solid var(--gold);border-radius:14px;padding:14px 20px;font-weight:700;font-size:17px;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:calc(100vw - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#party{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(13,74,48,.92),rgba(4,20,13,.97));padding:20px}
+#party.on{display:flex}
+#pCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pBox{position:relative;text-align:center;color:#fff;max-width:520px;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+#pTitle{font-family:"Mountains of Christmas",Archivo,serif;font-weight:700;font-size:clamp(44px,12vw,84px);line-height:1;color:var(--gold);text-shadow:0 3px 0 #5a0b10,0 0 30px rgba(242,193,78,.6);margin-bottom:18px}
+#pList{display:grid;gap:12px;margin-bottom:22px}
+.pItem{background:rgba(255,255,255,.08);border:2px solid var(--gold);border-radius:16px;padding:14px 16px}
+.pItem .pn{font:800 40px/1 "Archivo Narrow",sans-serif;letter-spacing:.1em;color:var(--gold)}
+.pItem .pp{font-weight:700;font-size:18px;margin-top:6px}
+.pItem .pm{font-size:15px;color:#cfe8d8;margin-top:4px}
+#pOk{background:var(--gold);color:#3a1a00;font-size:18px;padding:0 28px;min-height:52px}
 #toast{white-space:nowrap;width:max-content}
 #toast b{color:var(--gold);font:800 22px "Archivo Narrow",sans-serif;letter-spacing:.08em;margin:0 4px}
 .scanok{background:#e3f6ea;color:#0b4a28;border:2px solid #4fd38a;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:600}
@@ -311,8 +323,51 @@ function render(){
  const ppl=Object.entries(by).sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0]));
  $('ppl').innerHTML=ppl.length?ppl.map(([w,v])=>`<div class="pr"><div><b>${esc(w)}</b><br><span>${v.k} ${v.k===1?'número':'números'} · juega ${E(v.j)}</span></div><div></div><div class="g">${E(v.n)}</div></div>`).join(''):'<p style="color:var(--mut)">Aparecerá cuando haya números.</p>';
  const n=slots.filter(([k])=>ok(getR(k))).length;
+ celebrate(rows);
  $('prog').textContent=n===13&&res.p.length?'Todos los premios cargados, pedrea incluida ('+res.p.length+' números).':`Premios cargados: ${n} de 13 · pedrea: ${res.p.length?res.p.length+' números':'pendiente, se carga sola'}. Los importes son provisionales hasta completarlo.`;
 }
+// ---------- celebración de premios grandes ----------
+const BIG=['El Gordo','2º premio','3º premio','4º premio','5º premio'];
+const TITLES={'El Gordo':'¡¡EL GORDO!!','2º premio':'¡Segundo premio!','3º premio':'¡Tercer premio!','4º premio':'¡Un cuarto premio!','5º premio':'¡Un quinto premio!'};
+let partyOn=false;
+function celebrate(rows){
+ if(partyOn)return;
+ const seen=LS.get(K+'party',[]),fresh=[];
+ rows.forEach(({t,c})=>c.it.forEach(([l])=>{if(BIG.includes(l)){const key=t.num+'|'+l;if(!seen.includes(key)&&!fresh.some(f=>f.key===key))fresh.push({key,num:t.num,l,rows:rows.filter(r=>r.t.num===t.num)})}}));
+ if(!fresh.length)return;
+ LS.set(K+'party',seen.concat(fresh.map(f=>f.key)));
+ fresh.sort((a,b)=>BIG.indexOf(a.l)-BIG.indexOf(b.l));
+ $('pTitle').textContent=TITLES[fresh[0].l]||'¡Premio!';
+ $('pList').innerHTML='';
+ fresh.forEach(f=>{
+  const net=f.rows.reduce((s2,r)=>s2+r.c.net,0),bru=f.rows.reduce((s2,r)=>s2+r.c.bru,0);
+  const who=[...new Set(f.rows.map(r=>(r.t.who||'Sin nombre').trim()))].join(', ');
+  const d=document.createElement('div');d.className='pItem';
+  const a=document.createElement('div');a.className='pn';a.textContent=f.num;
+  const b=document.createElement('div');b.className='pp';b.textContent=f.l+' · '+E(net)+' en neto';
+  const m=document.createElement('div');m.className='pm';m.textContent=who+(bru!==net?' · '+E(bru)+' en bruto':'');
+  d.append(a,b,m);$('pList').append(d);
+ });
+ partyOn=true;$('party').classList.add('on');$('pOk').focus();
+ try{navigator.vibrate&&navigator.vibrate([200,100,200,100,400])}catch{}
+ confetti();
+}
+let confT=null;
+function confetti(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const cv=$('pCv'),x=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);
+ const W=cv.width=innerWidth*dpr,H=cv.height=innerHeight*dpr;
+ const cols=['#f2c14e','#b3121f','#ffffff','#2f9a60','#ffd27a'];
+ const P=[...Array(180)].map(()=>({x:Math.random()*W,y:-Math.random()*H*.6,vx:(Math.random()-.5)*3*dpr,vy:(2+Math.random()*4)*dpr,s:(5+Math.random()*7)*dpr,r:Math.random()*6,vr:(Math.random()-.5)*.3,c:cols[Math.random()*cols.length|0],w:Math.random()<.5}));
+ const t0=performance.now();cancelAnimationFrame(confT);
+ const step=t=>{x.clearRect(0,0,W,H);const age=t-t0;
+  P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.03*dpr;p.r+=p.vr;if(p.y>H&&age<4500){p.y=-20;p.x=Math.random()*W;p.vy=(2+Math.random()*4)*dpr}
+   x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;if(p.w)x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);else{x.beginPath();x.arc(0,0,p.s/2.5,0,7);x.fill()}x.restore()});
+  if(age<7000&&partyOn)confT=requestAnimationFrame(step);else x.clearRect(0,0,W,H)};
+ confT=requestAnimationFrame(step);
+}
+$('pOk').addEventListener('click',()=>{partyOn=false;$('party').classList.remove('on');cancelAnimationFrame(confT)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&partyOn)$('pOk').click()});
 function paintRes(){
  slots.forEach(([k])=>{const e=$('r_'+k);if(document.activeElement!==e)e.value=getR(k)||'';e.style.borderStyle=getX(manual,k)?'solid':'dashed'});
 }
@@ -742,5 +797,6 @@ refresh();syncSh();checkImport();poll();
 }
 </script>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="party" role="alertdialog" aria-modal="true" aria-labelledby="pTitle"><canvas id="pCv"></canvas><div class="pBox"><div id="pTitle"></div><div id="pList"></div><button type="button" id="pOk">¡Qué alegría!</button></div></div>
 </body>
 </html>
