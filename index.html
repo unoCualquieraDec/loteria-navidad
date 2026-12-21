@@ -737,6 +737,7 @@ $('camOpts').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('f').addEventListener('submit',()=>setTimeout(()=>{if(!$('fNum').value){$('camBox').classList.remove('on');photo=null;sel=null}},0));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&scanning)closeScanner()});
 if(TEST){$('status').textContent='MODO PRUEBA con el sorteo de '+TEST+'. Vuestra lista real no se toca; para salir, abrid la web sin «?prueba».';$('status').style.cssText='background:#f2c14e;color:#3a1a00;padding:8px 12px;border-radius:10px;font-weight:600'}
+addEventListener('hashchange',checkImport);
 refresh();syncSh();checkImport();poll();
 }
 </script>
