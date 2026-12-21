@@ -165,6 +165,15 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 .shr{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:600;color:var(--ink)!important;font-size:16px!important;margin:0!important}
 .chk input{width:24px;height:24px;accent-color:var(--red)}
+.shr .sw{width:100%;justify-content:space-between;gap:14px;border:2px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg);transition:border-color .2s,background .2s}
+.sw .cht{display:flex;flex-direction:column;line-height:1.25}
+.sw .cht b{font-size:17px;font-weight:700}
+.sw .cht small{font-size:13px;font-weight:400;color:var(--mut)}
+.shr .sw input{appearance:none;-webkit-appearance:none;flex:none;width:54px;height:32px;border-radius:99px;background:light-dark(#d9cbb6,#33463a);position:relative;cursor:pointer;margin:0;border:0;padding:0;transition:background .2s}
+.shr .sw input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.3);transition:transform .2s}
+.shr .sw input:checked{background:var(--green)}
+.shr .sw input:checked::after{transform:translateX(22px);background:var(--gold)}
+.shr .sw:has(input:checked){border-color:var(--gold);background:var(--card)}
 #shBox{display:none;align-items:center;gap:10px}
 #shBox.on{display:flex}
 #shBox input{width:90px}
@@ -184,7 +193,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
    <div><label for="fQty">Décimos</label><input id="fQty" inputmode="numeric" value="1"></div>
    <div><label for="fAmt" id="fAmtL">€ por décimo</label><input id="fAmt" inputmode="decimal" value="20"></div>
    <div class="note"><label for="fNote">Nota (opcional)</label><input id="fNote" placeholder="Ej.: el del bar, participación de la peña"></div>
-   <div class="shr"><label class="chk" for="fSh"><input type="checkbox" id="fSh"> Décimo compartido</label><div id="shBox"><label for="fN" style="margin:0">Entre cuántos</label><input id="fN" inputmode="numeric" value="2"></div><span id="shHint"></span></div>
+   <div class="shr"><label class="chk sw" for="fSh"><span class="cht"><b>Décimo compartido</b><small>Lo pagáis entre varias personas</small></span><input type="checkbox" id="fSh" role="switch"></label><div id="shBox"><label for="fN" style="margin:0">Entre cuántos</label><input id="fN" inputmode="numeric" value="2"></div><span id="shHint"></span></div>
    <button class="go" type="submit">Añadir</button>
   </form>
   <div id="msg"></div>
