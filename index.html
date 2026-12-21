@@ -190,7 +190,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 <section class="res">
  <div class="w">
   <h2>Resultados del sorteo</h2>
-  <p>Los premios se rellenan solos en cuanto se publican. Si queréis ir más rápido o la fuente falla, podéis escribirlos a mano: lo escrito a mano tiene prioridad (borrad la casilla para volver al dato automático). Las aproximaciones, centenas, terminaciones y el reintegro se calculan solos. </p>
+  <p>Los premios se rellenan solos en cuanto se publican. Si queréis ir más rápido o la fuente falla, podéis escribir los premios grandes a mano: lo escrito a mano tiene prioridad (borrad la casilla para volver al dato automático). La pedrea se carga sola. Las aproximaciones, centenas, terminaciones y el reintegro se calculan solos. </p>
   <div id="prog"></div>
   <div id="auto" class="on">
    <div class="row"><b>Resultados automáticos</b><button id="aBtn" type="button">Actualizar ahora</button></div>
@@ -198,11 +198,6 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
    <div id="aSrc">Fuente: <a href="https://github.com/pclemente/NumerosLoteriaNavidad" target="_blank" rel="noopener">NumerosLoteriaNavidad</a> (datos de RTVE, no oficial). Se comprueba cada 2 minutos mientras la página está abierta.</div>
   </div>
   <div class="grid" id="rg"></div>
-  <div class="ped">
-   <label for="rPed" style="font-size:14px;color:var(--mut)">Pedrea (100 € al décimo): se carga sola con los resultados automáticos. Si hace falta, pegad aquí la lista de la pedrea y se usará esa.</label>
-   <textarea id="rPed" placeholder="Pegad aquí la lista de la pedrea…"></textarea>
-   <div id="pedC">Pedrea sin cargar.</div>
-  </div>
  </div>
 </section>
 
@@ -241,7 +236,7 @@ const ok=n=>/^\d{5}$/.test(n||'');
 const emptyRes=()=>({g:'',s:'',t:'',c:['',''],q:Array(8).fill(''),p:[]});
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
-let tickets=LS.get('ln26_t',[]),manual=normRes(LS.get('ln26_m',null)),auto=emptyRes(),res=emptyRes();
+let tickets=LS.get('ln26_t',[]),manual=normRes(LS.get('ln26_m',null));manual.p=[];let auto=emptyRes(),res=emptyRes();
 
 const slots=[['g','El Gordo',1],['s','2º premio',1],['t','3º premio',1],['c0','4º premio (1)'],['c1','4º premio (2)'],...[0,1,2,3,4,5,6,7].map(i=>['q'+i,'5º premio ('+(i+1)+')'])];
 const getX=(o,k)=>k.length===1?o[k]:o[k[0]][+k[1]];
@@ -299,8 +294,7 @@ function render(){
  const ppl=Object.entries(by).sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0]));
  $('ppl').innerHTML=ppl.length?ppl.map(([w,v])=>`<div class="pr"><div><b>${esc(w)}</b><br><span>${v.k} ${v.k===1?'número':'números'} · juega ${E(v.j)}</span></div><div></div><div class="g">${E(v.n)}</div></div>`).join(''):'<p style="color:var(--mut)">Aparecerá cuando haya números.</p>';
  const n=slots.filter(([k])=>ok(getR(k))).length;
- $('prog').textContent=n===13&&res.p.length?'Todos los premios cargados.':`Premios cargados: ${n} de 13${res.p.length?'':' · pedrea pendiente'}. Los importes son provisionales hasta completarlo.`;
- $('pedC').textContent=res.p.length?res.p.length+' números de pedrea cargados'+(manual.p.length?' (lista pegada a mano).':' (automático).'):'Pedrea sin cargar.';
+ $('prog').textContent=n===13&&res.p.length?'Todos los premios cargados, pedrea incluida ('+res.p.length+' números).':`Premios cargados: ${n} de 13 · pedrea: ${res.p.length?res.p.length+' números':'pendiente, se carga sola'}. Los importes son provisionales hasta completarlo.`;
 }
 function paintRes(){
  slots.forEach(([k])=>{const e=$('r_'+k);if(document.activeElement!==e)e.value=getR(k)||'';e.style.borderStyle=getX(manual,k)?'solid':'dashed'});
@@ -330,9 +324,7 @@ $('rg').addEventListener('input',e=>{
  const v=el.value.replace(/\D/g,'').slice(0,5);if(el.value!==v)el.value=v;
  if(v.length===5||v===''){setX(manual,k,v);LS.set('ln26_m',manual);combine();render();el.style.borderStyle=v?'solid':'dashed'}
 });
-$('rPed').addEventListener('change',e=>{
- manual.p=[...new Set((e.target.value.match(/\b\d{5}\b/g)||[]))];e.target.value='';LS.set('ln26_m',manual);refresh();
-});
+
 
 // ---------- compartir por enlace ----------
 const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
