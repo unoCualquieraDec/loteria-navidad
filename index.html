@@ -194,7 +194,8 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
    <div><label for="fAmt" id="fAmtL">€ por décimo</label><input id="fAmt" inputmode="decimal" value="20"></div>
    <div class="note"><label for="fNote">Nota (opcional)</label><input id="fNote" placeholder="Ej.: el del bar, participación de la peña"></div>
    <div class="shr"><label class="chk sw" for="fSh"><span class="cht"><b>Décimo compartido</b><small>Lo pagáis entre varias personas</small></span><input type="checkbox" id="fSh" role="switch"></label><div id="shBox"><label for="fN" style="margin:0">Entre cuántos</label><input id="fN" inputmode="numeric" value="2"></div><span id="shHint"></span></div>
-   <button class="go" type="submit">Añadir</button>
+   <button class="go" type="submit" id="goBtn">Añadir</button>
+   <button type="button" id="cancelEd">Cancelar edición</button>
   </form>
   <div id="msg"></div>
   <div id="scan" role="dialog" aria-label="Escanear décimo"><div id="scView"><video id="scVid" playsinline muted autoplay></video><div id="scMode" role="group" aria-label="Tipo de décimo"><button type="button" data-m="linea">Décimo de papel</button><button type="button" data-m="grande">Resguardo de máquina</button></div><div id="scGuide"><span class="ghost" id="scGhost"></span></div><div id="scTip">Pon dentro del recuadro la línea de números de abajo del décimo, la que lleva el signo «&gt;» (por ejemplo 5102604119&gt;0329217898)</div></div><div id="scBar"><div id="scMsg">Abriendo la cámara…</div><div id="scConf"><div>Número leído</div><b id="scNum"></b><div class="r"><button type="button" id="scYes">Sí, es este</button><button type="button" id="scNo">No, seguir escaneando</button></div></div><div class="r" id="scBtns"><button type="button" id="scShot">Hacer foto con la cámara del móvil</button><button type="button" id="scGal">Elegir una foto</button><button type="button" id="scCancel">Cancelar</button></div></div></div>
@@ -216,7 +217,12 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 .tk.won .amt{color:var(--win)}
 .amt small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
 .why{grid-column:2/-1;font-size:14px;color:var(--mut)}
-.del{background:none;color:var(--mut);padding:0 8px;min-height:44px;font-size:14px;text-decoration:underline}
+.del,.edt{background:none;color:var(--mut);padding:0 8px;min-height:44px;font-size:14px;text-decoration:underline}
+.edt{color:var(--ink);font-weight:700}
+#cancelEd{display:none;background:none;color:var(--mut);text-decoration:underline;font-weight:600}
+#f.editing #cancelEd{display:block}
+#f.editing{outline:3px solid var(--gold);outline-offset:10px;border-radius:6px}
+.editbar{background:var(--gold);color:#3a1a00;font-weight:700;border-radius:10px;padding:10px 14px}
 #empty{color:var(--mut)}
 .share{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:22px}
 #shBtn,#impY,#aBtn{background:var(--green);color:#fff}
@@ -228,7 +234,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 #imp.on{display:block}
 #imp .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 #impN{background:none;color:var(--mut);text-decoration:underline}
-@media(max-width:560px){.tk{grid-template-columns:auto minmax(0,1fr);gap:4px 14px}.tk .num{grid-row:1/3;width:84px;height:84px;font-size:21px;align-self:start}.tk .amt{grid-column:2;text-align:start;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}.tk .amt small{display:inline}.tk .del{margin-left:auto}.why{grid-column:1/-1}}
+@media(max-width:560px){.tk{grid-template-columns:auto minmax(0,1fr);gap:4px 14px}.tk .num{grid-row:1/3;width:84px;height:84px;font-size:21px;align-self:start}.tk .amt{grid-column:2;text-align:start;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}.tk .amt small{display:inline}.tk .edt{margin-left:auto}.why{grid-column:1/-1}}
 </style>
 <section class="list">
  <div class="w">
@@ -364,7 +370,7 @@ function render(){
  const cnt={};tickets.forEach(t=>cnt[t.num]=(cnt[t.num]||0)+1);
  $('tks').innerHTML=rows.map(({t,c})=>{
   const won=c.dec>0,why=won?c.it.map(([l,a])=>esc(l)+' ('+E(a)+'/décimo)').join(' · '):(has?'Sin premio de momento':'');
-  return`<div class="tk${won?' won':''}"><div class="num">${esc(t.num)}</div><div><div class="who">${esc(t.who||'Sin nombre')}${won?'<span class="won-tag">¡Premiado!</span>':''}${cnt[t.num]>1?`<span class="rep">Repetido ×${cnt[t.num]}</span>`:''}${t.shared?`<span class="tag">Compartido · ${esc(t.n)}</span>`:''}</div><div class="meta">${(t.qty||1)>1?`${esc(t.qty)} décimos · `:''}${t.shared?`${(t.qty||1)>1?'Total':'Décimo de'} ${E(+t.amt||0)} entre ${esc(t.n)} · ${E((+t.amt||0)/t.n)} cada uno`:'Juega '+E(+t.amt||0)}${t.note?' · '+esc(t.note):''}</div></div><div class="amt">${has?E(c.net):'—'}${has&&c.bru!==c.net?`<small>${E(c.bru)} bruto</small>`:''}${has&&won&&t.shared?`<small>${E(c.net/t.n)} cada uno</small>`:''}<button class="del" data-id="${esc(t.id)}" type="button">Quitar</button></div>${why?`<div class="why">${why}</div>`:''}</div>`}).join('');
+  return`<div class="tk${won?' won':''}"><div class="num">${esc(t.num)}</div><div><div class="who">${esc(t.who||'Sin nombre')}${won?'<span class="won-tag">¡Premiado!</span>':''}${cnt[t.num]>1?`<span class="rep">Repetido ×${cnt[t.num]}</span>`:''}${t.shared?`<span class="tag">Compartido · ${esc(t.n)}</span>`:''}</div><div class="meta">${(t.qty||1)>1?`${esc(t.qty)} décimos · `:''}${t.shared?`${(t.qty||1)>1?'Total':'Décimo de'} ${E(+t.amt||0)} entre ${esc(t.n)} · ${E((+t.amt||0)/t.n)} cada uno`:'Juega '+E(+t.amt||0)}${t.note?' · '+esc(t.note):''}</div></div><div class="amt">${has?E(c.net):'—'}${has&&c.bru!==c.net?`<small>${E(c.bru)} bruto</small>`:''}${has&&won&&t.shared?`<small>${E(c.net/t.n)} cada uno</small>`:''}<button class="edt" data-id="${esc(t.id)}" type="button">Editar</button><button class="del" data-id="${esc(t.id)}" type="button">Quitar</button></div>${why?`<div class="why">${why}</div>`:''}</div>`}).join('');
  $('empty').style.display=tickets.length?'none':'';
  const jug=rows.reduce((s,r)=>s+(+r.t.amt||0),0),bru=rows.reduce((s,r)=>s+r.c.bru,0),net=rows.reduce((s,r)=>s+r.c.net,0);
  const nums=new Set(rows.map(r=>r.t.num)),wonN=new Set(rows.filter(r=>r.c.dec>0).map(r=>r.t.num));
@@ -452,7 +458,18 @@ function scanFilled(n){
  setTimeout(()=>$('f').scrollIntoView({block:'start',behavior:'smooth'}),50);
 }
 let toastT=null;
-function resetForm(){$('msg').textContent='';$('fNum').value='';$('fNote').value='';$('fQty').value='1';$('fSh').checked=false;$('fN').value='2';syncSh();if(!matchMedia('(pointer:coarse)').matches)$('fNum').focus()}
+let editId=null;
+function exitEdit(){editId=null;$('f').classList.remove('editing');$('goBtn').textContent='Añadir'}
+function startEdit(id){
+ const t=tickets.find(x=>x.id===id);if(!t)return;
+ editId=id;dupOk=null;const q=t.qty||1;
+ $('fNum').value=t.num;$('fWho').value=t.who||'';$('fQty').value=q;$('fAmt').value=String(+((+t.amt||0)/q).toFixed(2)).replace('.',',');
+ $('fNote').value=t.note||'';$('fSh').checked=!!t.shared;$('fN').value=t.shared?t.n:2;syncSh();
+ $('f').classList.add('editing');$('goBtn').textContent='Guardar cambios';
+ const m=$('msg');m.innerHTML='';const d=document.createElement('div');d.className='editbar';d.textContent='Editando el '+t.num+(t.who?' de '+t.who:'')+'. Cambia lo que quieras y pulsa «Guardar cambios».';m.append(d);
+ setTimeout(()=>$('f').scrollIntoView({block:'start',behavior:'smooth'}),50);
+}
+function resetForm(){exitEdit();$('msg').textContent='';$('fNum').value='';$('fNote').value='';$('fQty').value='1';$('fSh').checked=false;$('fN').value='2';syncSh();if(!matchMedia('(pointer:coarse)').matches)$('fNum').focus()}
 const toastQ=[];let toastBusy=false;
 function showToast(top,big,bottom,o){toastQ.push([top,big,bottom,o||{}]);setTimeout(nextToast,0)}
 function nextToast(){ // avisos grandes en el centro, uno detrás de otro
@@ -474,7 +491,10 @@ $('f').addEventListener('submit',e=>{
  if(num.length!==5){$('msg').textContent='El número tiene que tener 5 cifras (por ejemplo 04512).';return}
  if(!(per>0)){$('msg').textContent='Indicad cuánto se juega por décimo en euros (20 € es un décimo entero).';return}
  if(shared&&!(n>=2&&n<=100)){$('msg').textContent='Indicad entre cuántas personas se comparte (2 o más).';return}
- const who0=$('fWho').value.trim().slice(0,shared?200:40),dups=tickets.filter(t=>t.num===num);
+ const who0=$('fWho').value.trim().slice(0,shared?200:40),dups=tickets.filter(t=>t.num===num&&t.id!==editId);
+ if(editId){const t=tickets.find(x=>x.id===editId);
+  if(t){Object.assign(t,{num,who:who0,amt,qty,shared,n:shared?n:1,note:$('fNote').value.trim().slice(0,80)});saveT();render();showToast('Guardado',num,'cambios guardados')}
+  resetForm();return}
  if(dups.length&&dupOk!==num){
   dupOk=null;const m=$('msg');m.innerHTML='';
   const desc=t=>(t.who||'sin nombre')+' ('+((t.qty||1)>1?t.qty+' décimos, ':'')+E(+t.amt||0)+')';
@@ -492,9 +512,11 @@ $('f').addEventListener('submit',e=>{
  tickets.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),num,who:who0,amt,qty,shared,n:shared?n:1,note:$('fNote').value.trim().slice(0,80),at:Date.now()});
  saveT();render();toast(num,(qty>1?' ('+qty+' décimos)':'')+(shared?' (compartido entre '+n+')':''));resetForm();
 });
+$('cancelEd').addEventListener('click',()=>resetForm());
 $('tks').addEventListener('click',e=>{
+ const ed=e.target.closest('.edt');if(ed){startEdit(ed.dataset.id);return}
  const b=e.target.closest('.del');if(!b)return;
- if(b.dataset.sure){tickets=tickets.filter(t=>t.id!==b.dataset.id);saveT();render()}
+ if(b.dataset.sure){if(b.dataset.id===editId)resetForm();tickets=tickets.filter(t=>t.id!==b.dataset.id);saveT();render()}
  else{b.dataset.sure=1;b.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Quitar'}},4000)}
 });
 $('rg').addEventListener('input',e=>{
