@@ -78,9 +78,9 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
   <h1 class="ttl"><span class="t1">Nuestros décimos de</span> <span class="t2"><span class="t3">Navidad</span> <span class="yr">2026</span></span></h1>
   <div id="cd" aria-live="polite"><div class="cdl" id="cdL">Faltan para el sorteo</div><div class="cdg" id="cdG"></div></div>
   <div class="kpis">
-   <div class="kpi"><b id="kJug">0 €</b><span>jugado entre todos</span></div>
-   <div class="kpi big"><b id="kNet">0 €</b><span>ganado en neto</span></div>
-   <div class="kpi"><b id="kBru">0 €</b><span>ganado en bruto</span></div>
+   <div class="kpi"><b id="kJug">0 €</b><span>lo que hemos jugado</span></div>
+   <div class="kpi big"><b id="kNet">0 €</b><span>lo que nos toca</span></div>
+   <div class="kpi"><b id="kBru">0 €</b><span>premio de los décimos enteros</span></div>
    <div class="kpi"><b id="kPrem">0 de 0</b><span>números premiados</span></div>
   </div>
   <div id="status">Guardado en este dispositivo.</div>
@@ -215,6 +215,7 @@ header p{margin:8px 0 0;color:#e6f2ea;max-width:62ch}
 .who{font-weight:600}.meta{font-size:14px;color:var(--mut)}
 .amt{text-align:end;font-weight:800;font-size:20px}
 .tk.won .amt{color:var(--win)}
+.amt .mine{display:block}
 .amt small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
 .why{grid-column:2/-1;font-size:14px;color:var(--mut)}
 .del,.edt{background:none;color:var(--mut);padding:0 8px;min-height:44px;font-size:14px;text-decoration:underline}
@@ -371,11 +372,11 @@ function render(){
  const cnt={};tickets.forEach(t=>cnt[t.num]=(cnt[t.num]||0)+1);
  $('tks').innerHTML=rows.map(({t,c})=>{
   const won=c.dec>0,why=won?c.it.map(([l,a])=>esc(l)+' ('+E(a)+'/décimo)').join(' · '):(has?'Sin premio de momento':'');
-  return`<div class="tk${won?' won':''}"><div class="num">${esc(t.num)}</div><div><div class="who">${esc(t.who||'Sin nombre')}${won?'<span class="won-tag">¡Premiado!</span>':''}${cnt[t.num]>1?`<span class="rep">Repetido ×${cnt[t.num]}</span>`:''}${t.shared?`<span class="tag">Compartido · ${esc(t.n)}</span>`:''}</div><div class="meta">${(t.qty||1)>1?`${esc(t.qty)} décimos · `:''}${t.shared?`${(t.qty||1)>1?'Total':'Décimo de'} ${E(+t.amt||0)} entre ${esc(t.n)} · ${E((+t.amt||0)/t.n)} cada uno`:'Juega '+E(+t.amt||0)}${t.note?' · '+esc(t.note):''}</div></div><div class="amt">${has?E(c.net):'—'}${has&&c.bru!==c.net?`<small>${E(c.bru)} bruto</small>`:''}${has&&won&&t.shared?`<small>${E(c.net/t.n)} cada uno</small>`:''}<button class="edt" data-id="${esc(t.id)}" type="button">Editar</button><button class="del" data-id="${esc(t.id)}" type="button">Quitar</button></div>${why?`<div class="why">${why}</div>`:''}</div>`}).join('');
+  return`<div class="tk${won?' won':''}"><div class="num">${esc(t.num)}</div><div><div class="who">${esc(t.who||'Sin nombre')}${won?'<span class="won-tag">¡Premiado!</span>':''}${cnt[t.num]>1?`<span class="rep">Repetido ×${cnt[t.num]}</span>`:''}${t.shared?`<span class="tag">Compartido · ${esc(t.n)}</span>`:''}</div><div class="meta">${(t.qty||1)>1?`${esc(t.qty)} décimos · `:''}${t.shared?`${(t.qty||1)>1?'Total':'Décimo de'} ${E(+t.amt||0)} entre ${esc(t.n)} · ${E((+t.amt||0)/t.n)} cada uno`:'Juega '+E(+t.amt||0)}${t.note?' · '+esc(t.note):''}</div></div><div class="amt">${!has?'—':t.shared?`<span class="mine">${won?'Os tocan ':''}${E(c.net/t.n)}</span><small>${won?E(c.net)+' el décimo entero, entre '+esc(t.n):'vuestra parte (1 de '+esc(t.n)+')'}</small>`:E(c.net)}${has&&c.bru!==c.net?`<small>${t.shared?E(c.bru/t.n)+' bruto vuestra parte':E(c.bru)+' bruto'}</small>`:''}<button class="edt" data-id="${esc(t.id)}" type="button">Editar</button><button class="del" data-id="${esc(t.id)}" type="button">Quitar</button></div>${why?`<div class="why">${why}</div>`:''}</div>`}).join('');
  $('empty').style.display=tickets.length?'none':'';
- const jug=rows.reduce((s,r)=>s+(+r.t.amt||0),0),bru=rows.reduce((s,r)=>s+r.c.bru,0),net=rows.reduce((s,r)=>s+r.c.net,0);
+ const part=t=>t.shared?1/(t.n||1):1,jug=rows.reduce((s,r)=>s+(+r.t.amt||0)*part(r.t),0),full=rows.reduce((s,r)=>s+r.c.net,0),net=rows.reduce((s,r)=>s+r.c.net*part(r.t),0);
  const nums=new Set(rows.map(r=>r.t.num)),wonN=new Set(rows.filter(r=>r.c.dec>0).map(r=>r.t.num));
- $('kJug').textContent=E(jug);$('kNet').textContent=E(net);$('kBru').textContent=E(bru);$('kPrem').textContent=wonN.size+' de '+nums.size;
+ $('kJug').textContent=E(jug);$('kNet').textContent=E(net);$('kBru').textContent=E(full);$('kPrem').textContent=wonN.size+' de '+nums.size;
  const by={},addP=(w,j,n)=>{(by[w]=by[w]||{j:0,n:0,k:0});by[w].j+=j;by[w].n+=n;by[w].k++};
  rows.forEach(({t,c})=>{const a=+t.amt||0;if(!t.shared){addP((t.who||'Sin nombre').trim(),a,c.net);return}
   const N=t.n||1,names=(t.who||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,N);
@@ -396,7 +397,7 @@ function celebrate(rows){
  // premios que no son de los grandes: aviso de enhorabuena que se desvanece
  const small={};
  rows.forEach(({t,c})=>{if(!c.dec||c.it.some(([l])=>BIG.includes(l)))return;const key='s|'+t.num+'|'+c.dec;if(seen.includes(key))return;
-  (small[t.num]=small[t.num]||{key,num:t.num,net:0,it:c.it,who:new Set()});small[t.num].net+=c.net;small[t.num].who.add((t.who||'Sin nombre').trim())});
+  (small[t.num]=small[t.num]||{key,num:t.num,net:0,it:c.it,who:new Set()});small[t.num].net+=t.shared?c.net/(t.n||1):c.net;small[t.num].who.add((t.who||'Sin nombre').trim())});
  const sm=Object.values(small);
  if(sm.length){
   LS.set(K+'party',seen.concat(sm.map(x=>x.key)));seen.push(...sm.map(x=>x.key));
@@ -411,11 +412,11 @@ function celebrate(rows){
  $('pTitle').textContent=TITLES[fresh[0].l]||'¡Premio!';
  $('pList').innerHTML='';
  fresh.forEach(f=>{
-  const net=f.rows.reduce((s2,r)=>s2+r.c.net,0),bru=f.rows.reduce((s2,r)=>s2+r.c.bru,0);
+  const pt=r=>r.t.shared?1/(r.t.n||1):1,net=f.rows.reduce((s2,r)=>s2+r.c.net*pt(r),0),bru=f.rows.reduce((s2,r)=>s2+r.c.bru*pt(r),0),sh=f.rows.some(r=>r.t.shared);
   const who=[...new Set(f.rows.map(r=>(r.t.who||'Sin nombre').trim()))].join(', ');
   const d=document.createElement('div');d.className='pItem';
   const a=document.createElement('div');a.className='pn';a.textContent=f.num;
-  const b=document.createElement('div');b.className='pp';b.textContent=f.l+' · '+E(net)+' en neto';
+  const b=document.createElement('div');b.className='pp';b.textContent=f.l+' · '+(sh?'os tocan ':'')+E(net)+' en neto';
   const m=document.createElement('div');m.className='pm';m.textContent=who+(bru!==net?' · '+E(bru)+' en bruto':'');
   d.append(a,b,m);$('pList').append(d);
  });
